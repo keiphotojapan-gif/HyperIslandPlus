@@ -60,3 +60,5 @@ Alpha 01 CI passed (run 52058749741); persistent signing was not configured and 
 - Run 52060200767 (fa7625a): initial frozen-core hashes, JVM tests, both lint variants and APK builds passed. Persistent signing was not configured in that run. No signed-update artifact was published.
 - Owner subsequently reported completing signing setup. A new push rechecks signing without changing application features or version.
 - Signed publication additionally checks exactly one signer, certificate pin, zip alignment and package identity, and includes public APK integrity metadata. This is not an in-place installation test.
+
+- Run 52061165109 (fac8378): all application build checks passed; signed artifact skipped because signing was not configured. User's 2026-12-27 14:19 JST terminal screenshot shows HTTP 403 Resource not accessible by integration during Actions secret listing with the default Codespaces GITHUB_TOKEN. No key generation was reached in that invocation. Owner-authorized CLI web login and explicit per-command environment exclusion are documented. Signed APK and permission retention remain unverified.

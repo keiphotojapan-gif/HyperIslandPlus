@@ -12,7 +12,7 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 |---|---|
 | M0 / 純正表示 | v0.0.1 で実機確認。初期版復元後の CI も成功 |
 | M1 / 表示モード | Alpha 01・02 のCIは成功。Alpha 02の実機表示は未確認 |
-| M1 / 継続署名 | Alpha 02の初回CIでは署名未設定。設定完了報告を受け、新規CIで再確認する |
+| M1 / 継続署名 | 再検証CIもアプリ本体は合格。Codespaces既定トークンによるSecrets APIの403を確認、再認証が必要 |
 | M1 / 自動復帰・永久表示 | 未実装 |
 | M2 / 拡張機能 | 計画 |
 | M3 / AI・独自アニメーション | 計画 |
@@ -22,7 +22,7 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 ## 検証記録
 
-[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。[Alpha 02 の初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52060200767)（2026-12-27、`fa7625a`）も凍結コア照合、単体テスト、Debug/Release Lint、Debug/Releaseビルドがすべて成功。05:05 UTC（日本時間14:05）のログでは固定署名未設定のため配布用成果物が生成されなかった。その後、管理者から設定操作を実施したとの報告があり、新規pushで再検証する。アプリの機能・バージョン番号は変更しない。
+[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。[Alpha 02 の初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52060200767)（2026-12-27、`fa7625a`）も凍結コア照合、単体テスト、Debug/Release Lint、Debug/Releaseビルドがすべて成功。05:05 UTC（日本時間14:05）のログでは固定署名未設定のため配布用成果物が生成されなかった。再検証 [52061165109](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52061165109)（`fac8378`）もアプリ本体の全ビルド検証と凍結コア照合が成功したが、14:14 JST のログでは固定署名が未設定で、配布用APKは生成されなかった。14:19 JST の利用者提供画像で、Codespacesの既定 GITHUB_TOKEN を使用した Secrets API の HTTP 403 を確認。スクリプトは鍵生成前の照会で停止していた。
 
 ![署名検証の流れ](docs/images/signing-verification.svg)
 
@@ -65,9 +65,25 @@ GitHub Actions の一時的なデバッグ署名を配布用に使い続ける�
 
 信頼できるローカル端末の Bash 環境、または信頼できる Codespace で Java、OpenSSL、GitHub CLI を用意し、リポジトリの Actions secrets と variables に書き込めるアカウントで認証する。
 
+通常の Codespaces 認証では Actions Secrets を管理できない場合がある。信頼できる環境で以下を順に実行する。既定の環境変数は永続的に削除せず、各コマンドだけで除外する。
+
 ```sh
-bash scripts/setup-signing.sh
+env -u GH_TOKEN -u GITHUB_TOKEN gh auth login --hostname github.com --web --git-protocol https
+env -u GH_TOKEN -u GITHUB_TOKEN bash scripts/setup-signing.sh
 ```
+
+Git操作にも認証情報を使用するか聞かれたら No を選ぶ。ブラウザで本人が認証を承認する。CREATE はスクリプト内の確認プロンプトが出たときだけ入力する。
+
+![認証エラーからの復旧](docs/images/signing-auth-recovery.svg)
+
+認証・登録後は必要な名前だけ確認できる。
+
+```sh
+env -u GH_TOKEN -u GITHUB_TOKEN gh secret list -R keiphotojapan-gif/HyperIslandPlus --app actions --json name --jq '.[].name'
+env -u GH_TOKEN -u GITHUB_TOKEN gh variable list -R keiphotojapan-gif/HyperIslandPlus --json name --jq '.[].name'
+```
+
+署名設定完了後、追加の認証が不要になったら、必要に応じて `env -u GH_TOKEN -u GITHUB_TOKEN gh auth logout --hostname github.com --user keiphotojapan-gif` で CLI に保存した認証を削除する。鍵とパスワードのバックアップは保持する。認証コード・トークン・秘密鍵・パスワードを共有しない。参考: [GitHub CLI 認証](https://cli.github.com/manual/gh_auth_login)、[Actions Secrets API](https://docs.github.com/ja/rest/actions/secrets)。
 
 鍵はリポジトリ外で作成し、HYPER_SIGNING_KEYSTORE / HYPER_SIGNING_PASSWORD を Actions secrets に、証明書の SHA-256 を HYPER_SIGNING_CERT_SHA256 変数に登録する。鍵とパスワードの安全なバックアップが必須。Codespace の削除前に必ず保管する。スクリプトは最初にリモートの設定を確認し、既存の秘密情報や証明書を上書きしない。登録中断時は同じローカル鍵で再実行できる。既存の証明書と一致しない場合や、不明な既存Secretsがある場合は停止する。登録済み鍵を再生成しないこと。秘密を公開リポジトリ、チャット、ログに貼らない。
 
@@ -101,4 +117,4 @@ bash scripts/verify-frozen-core.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:lintDebug :app:assembleDebug
 ```
 
-以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01とAlpha 02の初回CIは合格済み、追加の署名検証CIと実機確認は未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。
+以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01とAlpha 02の初回CIは合格済み、追加のCIもアプリ本体は合格、署名は未設定。Codespacesの403復旧後に署名付きAPKを検証する。実機は未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。

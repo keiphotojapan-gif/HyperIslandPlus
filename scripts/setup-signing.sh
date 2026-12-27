@@ -10,8 +10,14 @@ for tool in gh keytool openssl base64; do command -v "$tool" >/dev/null || { ech
 gh auth status
 
 # Fail before creating keys if remote signing state cannot be read.
-secrets="$(gh secret list --repo "$repo" --json name --jq '.[].name')"
-remote_cert="$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name=="HYPER_SIGNING_CERT_SHA256") | .value')"
+auth_help() {
+  echo "Cannot read Actions signing configuration. No signing material has been changed." >&2
+  echo "If Codespaces reports HTTP 403 with its default token, use a separately authorized CLI login on a trusted terminal:" >&2
+  echo '  env -u GH_TOKEN -u GITHUB_TOKEN gh auth login --hostname github.com --web --git-protocol https' >&2
+  echo '  env -u GH_TOKEN -u GITHUB_TOKEN bash scripts/setup-signing.sh' >&2
+}
+if ! secrets="$(gh secret list --repo "$repo" --app actions --json name --jq '.[].name')"; then auth_help; exit 1; fi
+if ! remote_cert="$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name=="HYPER_SIGNING_CERT_SHA256") | .value')"; then auth_help; exit 1; fi
 has_secret() { grep -Fxq "$1" <<< "$secrets"; }
 remote_key=false; remote_pass=false
 if has_secret HYPER_SIGNING_KEYSTORE; then remote_key=true; fi
