@@ -27,7 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import jp.keiphoto.hyperisland.R
-import jp.keiphoto.hyperisland.core.*
+import jp.keiphoto.hyperisland.core.Conflict
+import jp.keiphoto.hyperisland.core.Decision
+import jp.keiphoto.hyperisland.core.DisplayMode
+import jp.keiphoto.hyperisland.core.FocusAccess
+import jp.keiphoto.hyperisland.core.IdleDuration
+import jp.keiphoto.hyperisland.core.IdleIcon
+import jp.keiphoto.hyperisland.core.IdleSettings
 import jp.keiphoto.hyperisland.island.ProbeRuntime
 import jp.keiphoto.hyperisland.island.drawableId
 import jp.keiphoto.hyperisland.island.label

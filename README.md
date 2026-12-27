@@ -33,7 +33,7 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 07 固定署名APK（Code 11）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894/artifacts/17961311880)** — [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894)。利用者画像でAlpha 07の画面表示・Focus許可・60分の表示要求中を確認。純正島の実際の表示、復帰、屈折品質・性能は未確認。
 
-Alpha 08（Code 12）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから固定署名成果物を取得する。CIは未確認。
+Alpha 08（Code 12）の[初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52074549863)（aded947）は、凍結コアとデザイン資産の照合に合格したが、Kotlinのコンパイルで失敗した。Material3の DisplayMode と独自coreの DisplayMode がワイルドカードimportで衝突したため、MainActivity.kt と IosPages.kt のcore型を明示importに修正。機能、画面デザイン、署名、バージョンコードは変更しない。修正版の成果物は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから取得する。修正版のCIと実機動作は未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -150,4 +150,4 @@ $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :
 
 パッケージ名は `jp.keiphoto.hyperisland`、Version Code 12。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08のCIと実機受入は未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の初回CIは型名衝突で失敗、修正版のCIと実機受入は未確認。main への統合は検証後に判断する。
