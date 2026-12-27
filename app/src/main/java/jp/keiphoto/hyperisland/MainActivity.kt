@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("HYPER  /  DEVELOPMENT", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text("Hyper Island+", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
-                        Text("M0 · 初期競合判定復元版", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text("M0 · 純正アイランド技術検証", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Surface(color = Color(0xFF10131B), shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Canvas(Modifier.fillMaxWidth().height(80.dp)) {
@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
                         }
                         Section("02  純正表示テスト") {
                             Text(state.decision?.label() ?: "端末状態を確認してください", fontWeight = FontWeight.Medium)
-                            Text("前回の処理：" + state.status, style = MaterialTheme.typography.bodyMedium)
+                            Text(state.status, style = MaterialTheme.typography.bodyMedium)
                             if (state.running) {
                                 Text("${state.secondsRemaining} 秒", fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                                 LinearProgressIndicator(progress = { state.secondsRemaining / 60f }, modifier = Modifier.fillMaxWidth())
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = { scope.launch { runCatching { store.clear() }.onFailure { error = "消去できませんでした" } } }) { Text("観測結果を消去") }
                         }
                         Text("M1：Standard / Always-On、復帰制御はM0実機合格後に実装。AI・オーバーレイ・特権化はこの版に含みません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.0.4-m0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.0.1-m0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
