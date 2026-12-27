@@ -1,0 +1,6 @@
+{
+  "name": "Hyper Island+ Android",
+  "image": "mcr.microsoft.com/devcontainers/java:1-17-bookworm",
+  "customizations": {"vscode": {"extensions": ["fwcd.kotlin", "vscjava.vscode-gradle"]}},
+  "postCreateCommand": "bash scripts/setup-codespace.sh"
+}
