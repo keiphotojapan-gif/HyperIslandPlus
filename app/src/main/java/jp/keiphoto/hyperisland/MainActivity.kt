@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clipToBounds
+import dev.liquiddroid.portable.rememberRuneBackdrop
+import dev.liquiddroid.portable.runeSource
+import jp.keiphoto.hyperisland.ui.LiquidActionDock
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.core.Conflict
 import jp.keiphoto.hyperisland.core.DisplayMode
@@ -72,13 +79,29 @@ class MainActivity : ComponentActivity() {
                 val observation by store.observation.collectAsState(initial = "読み込み中")
                 val selectedMode by store.displayMode.collectAsState(initial = DisplayMode.STANDARD)
                 val idleSettings by store.idleSettings.collectAsState(initial = IdleSettings())
+                val liquidGlass by store.liquidGlass.collectAsState(initial = false)
+                val backdrop = rememberRuneBackdrop()
+                var dockHeightPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                val dockHeight = if (dockHeightPx > 0) with(density) { dockHeightPx.toDp() } else 120.dp
+                var savingGlass by remember { mutableStateOf(false) }
                 var savingMode by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 var error by remember { mutableStateOf<String?>(null) }
                 val snack = remember { SnackbarHostState() }
                 LaunchedEffect(error) { error?.let { snack.showSnackbar(it); error = null } }
-                Scaffold(snackbarHost = { SnackbarHost(snack) }) { insets ->
-                    Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val canStart = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode
+                val canStop = state.running || state.refreshPending
+                val startProbe = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }
+                val stopProbe = { ProbeRuntime.stop(this@MainActivity) }
+                val useLens = liquidGlass && Build.VERSION.SDK_INT >= 31
+                val background = MaterialTheme.colorScheme.background
+                Scaffold { insets ->
+                  BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
+                    val useDock = maxHeight >= 260.dp
+                    val capture = if (useLens && useDock) Modifier.runeSource(backdrop) else Modifier
+                    Box(Modifier.fillMaxSize().then(capture).background(background)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 18.dp, bottom = if (useDock) dockHeight + 16.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("HYPER  /  DEVELOPMENT", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text("Hyper Island+", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
                         Text("M1 · 純正待機表示の開発版", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -94,6 +117,22 @@ class MainActivity : ComponentActivity() {
                                 Text("Native focus probe", color = Color.White, fontWeight = FontWeight.Medium)
                                 Text("イメージ図：純正UIの実際の描画はOSが担当", color = Color(0xFFB4B8C4), fontSize = 11.sp)
                             }
+                        }
+                        Section("00  外観") {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Liquid Glass", fontWeight = FontWeight.Medium)
+                                    Text(if (Build.VERSION.SDK_INT >= 33) "LiquidDroid · GPUぼかしと屈折" else if (Build.VERSION.SDK_INT >= 31) "LiquidDroid · GPUぼかし" else "このAndroidでは不透明表示", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = liquidGlass, enabled = !savingGlass, onCheckedChange = { enabled ->
+                                    savingGlass = true
+                                    scope.launch {
+                                        try { store.saveLiquidGlass(enabled) } catch (_: Exception) { error = "外観設定を保存できませんでした" } finally { savingGlass = false }
+                                    }
+                                })
+                            }
+                            Text("操作バーがスクロールする内容を直接サンプリングします。OFFで不透明な表示に戻せます。純正アイランドはOSが描画します。", style = MaterialTheme.typography.bodySmall)
+                            Text("LiquidDroid portable / Apache-2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Section("01  互換性と権限") {
                             Detail("端末", "${Build.MANUFACTURER} ${Build.MODEL}")
@@ -208,8 +247,12 @@ class MainActivity : ComponentActivity() {
                                 if (state.mode == DisplayMode.ALWAYS_ON) Text("復帰 ${state.restoreCount} / 3 回", style = MaterialTheme.typography.bodySmall)
                                 LinearProgressIndicator(progress = { (state.secondsRemaining.toFloat() / state.sessionDurationSeconds).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                             }
-                            Button(onClick = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（${idleSettings.duration.seconds / 60}分）") }
-                            OutlinedButton(onClick = { ProbeRuntime.stop(this@MainActivity) }, enabled = state.running || state.refreshPending, modifier = Modifier.fillMaxWidth()) { Text("停止") }
+                            if (!useDock) {
+                                Button(onClick = startProbe, enabled = canStart, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（${idleSettings.duration.seconds / 60}分）") }
+                                OutlinedButton(onClick = stopProbe, enabled = canStop, modifier = Modifier.fillMaxWidth()) { Text("停止") }
+                            } else {
+                                Text("画面下部の操作バーから開始・停止できます。", style = MaterialTheme.typography.bodySmall)
+                            }
                             TextButton(onClick = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
                             Text("ホームで純正表示を確認。音楽などの競合時は初期版の判定で自通知を取り下げます。復帰がOFFの場合はそのまま終了します。ONでも消灯・通知消去・期限切れ後の再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -234,8 +277,24 @@ class MainActivity : ComponentActivity() {
                             Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("M1 開発版：待機アイコン・表示時間・任意の復帰制御を検証。永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha05", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha06", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    }
+                    if (useDock) {
+                        LiquidActionDock(
+                            backdrop = if (useLens) backdrop else null,
+                            modeLabel = if (state.running) {
+                                if (state.waitingForRestore) "純正優先・復帰待ち" else "表示要求中 · ${state.secondsRemaining}秒"
+                            } else if (selectedMode == DisplayMode.STANDARD) "Standard · 60秒" else "Always-On · ${idleSettings.duration.seconds / 60}分",
+                            canStart = canStart, canStop = canStop,
+                            onStart = startProbe, onStop = stopProbe,
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .onSizeChanged { dockHeightPx = it.height }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                    SnackbarHost(snack, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (useDock) dockHeight else 0.dp))
+                  }
                 }
             }
         }

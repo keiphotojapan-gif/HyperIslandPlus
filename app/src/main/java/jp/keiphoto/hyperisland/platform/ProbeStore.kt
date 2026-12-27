@@ -22,6 +22,9 @@ class ProbeStore(private val context: Context) {
     private val durationKey = stringPreferencesKey("idle_duration")
     private val restoreKey = booleanPreferencesKey("idle_auto_restore")
     private val iconKey = stringPreferencesKey("idle_icon")
+    private val liquidGlassKey = booleanPreferencesKey("liquid_glass")
+    val liquidGlass = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { it[liquidGlassKey] ?: true }
+    suspend fun saveLiquidGlass(enabled: Boolean) { context.probePreferences.edit { it[liquidGlassKey] = enabled } }
     val idleSettings = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { prefs ->
         IdleSettings(prefs[durationKey]?.let { runCatching { IdleDuration.valueOf(it) }.getOrNull() } ?: IdleDuration.TEN, prefs[restoreKey] ?: false, IdleIcon.fromPreference(prefs[iconKey]))
     }

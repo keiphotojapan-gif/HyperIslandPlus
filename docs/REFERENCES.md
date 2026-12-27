@@ -19,3 +19,9 @@ HyperBridge は Apache-2.0。本版は公開仕様と上記資料に基づく独
 - Xiaomi guide https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131 : islandTimeout in seconds (default 3600); native cancellation. Read 2026-12-27.
 - Xiaomi FAQ https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2146 : notification timeout in minutes, islandTimeout in seconds. Neither guarantees permanent display.
 - Alibaba Cloud EMAS integration guide https://help.aliyun.com/en/document_detail/3037956.html : updatable and reopen for requesting display again after cancelling the same notification ID. The optional recovery mode uses these documented parameters; local notification behavior requires device testing.
+
+## Alpha 06 LiquidDroid
+
+- https://github.com/NiladriHazra/LiquidDroid/tree/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/library/portable — Apache-2.0 standalone Compose source, real recorded backdrop, runtime shader and fallback.
+- https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/docs/local-bundle.md — full bundle requirements (JDK 21, SDK 37.1, arm64), not adopted here.
+- https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/CacheDrawScope — obtainGraphicsLayer API added in Compose 1.7.0. Actual compatibility with the current project is gated by CI.
