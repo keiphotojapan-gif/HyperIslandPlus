@@ -97,7 +97,7 @@ fun IosToggleRow(title: String, checked: Boolean, enabled: Boolean, change: (Boo
     ).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
+            fontWeight = FontWeight.Medium, color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
         Box(Modifier.testTag("ios_toggle_track").size(width = IosSwitchGeometry.TRACK_WIDTH.dp, height = 44.dp)
             .graphicsLayer { alpha = if (enabled) 1f else .5f }
             .pointerInput(enabled, checked, rtl, density) {
@@ -146,7 +146,7 @@ fun IosActionButton(title: String, icon: Int, enabled: Boolean, prominent: Boole
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Icon(painterResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
-        Text(title, color = fg, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight(510))
+        Text(title, color = fg, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -160,7 +160,8 @@ fun IosNavigationBar(title: String, back: () -> Unit, backdrop: RuneBackdrop?, m
     Box(modifier.fillMaxWidth().heightIn(min = 60.dp).background(c.background.copy(alpha = .94f))
         .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(title, Modifier.padding(horizontal = 58.dp), style = MaterialTheme.typography.titleMedium,
-            color = c.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            color = c.onBackground, fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.align(Alignment.CenterStart).testTag("ios_back").size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (backdrop != null) Modifier.runeGlass(backdrop, RoundedCornerShape(22.dp),

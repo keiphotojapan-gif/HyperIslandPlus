@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,10 @@ object IosPalette {
     fun green(dark: Boolean) = if (dark) Color(0xFF30D158) else Color(0xFF34C759)
     fun red(dark: Boolean) = if (dark) Color(0xFFFF4245) else Color(0xFFFF383C)
     fun prominent(dark: Boolean) = if (dark) Color(0xFF5CB8FF) else Color(0xFF1E6EF4)
+    fun orange(dark: Boolean) = if (dark) Color(0xFFFF9230) else Color(0xFFFF8D28)
+    fun indigo(dark: Boolean) = if (dark) Color(0xFF6D7CFF) else Color(0xFF6155F5)
+    fun purple(dark: Boolean) = if (dark) Color(0xFFDB34F2) else Color(0xFFCB30E0)
+    fun teal(dark: Boolean) = if (dark) Color(0xFF00D2E0) else Color(0xFF00C3D0)
     fun gray4(dark: Boolean) = if (dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)
     fun gray5(dark: Boolean) = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
     fun gray6(dark: Boolean) = if (dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
@@ -52,7 +57,7 @@ fun HyperTheme(dark: Boolean, content: @Composable () -> Unit) {
             surfaceVariant = IosPalette.gray5(dark), onSurfaceVariant = muted,
             surfaceTint = Color.Transparent, inverseSurface = fg, inverseOnSurface = surface, inversePrimary = blue,
             error = IosPalette.red(dark), onError = if (dark) Color.Black else Color.White,
-            errorContainer = IosPalette.gray6(dark), onErrorContainer = IosPalette.red(dark),
+            errorContainer = if (dark) Color(0xFF421D22) else Color(0xFFFFE5E5), onErrorContainer = IosPalette.red(dark),
             outline = muted, outlineVariant = IosPalette.gray4(dark),
             surfaceDim = bg, surfaceBright = surface,
             surfaceContainerLowest = bg, surfaceContainerLow = surface,
@@ -64,12 +69,12 @@ fun HyperTheme(dark: Boolean, content: @Composable () -> Unit) {
         Typography(displayLarge = s[IosTextStyle.LargeTitle, IosTextVariant.Emphasized],
             displayMedium = s[IosTextStyle.Title1, IosTextVariant.Emphasized],
             displaySmall = s[IosTextStyle.Title2, IosTextVariant.Emphasized],
-            headlineLarge = s[IosTextStyle.LargeTitle, IosTextVariant.Emphasized],
+            headlineLarge = s[IosTextStyle.LargeTitle, IosTextVariant.Emphasized].copy(fontWeight = FontWeight.Bold, fontSynthesis = FontSynthesis.All),
             headlineMedium = s[IosTextStyle.Title1, IosTextVariant.Emphasized],
-            headlineSmall = s[IosTextStyle.Title2, IosTextVariant.Emphasized],
-            titleLarge = s[IosTextStyle.Title3, IosTextVariant.Emphasized], titleMedium = s.headline,
+            headlineSmall = s[IosTextStyle.Title2, IosTextVariant.Emphasized].copy(fontWeight = FontWeight.SemiBold, fontSynthesis = FontSynthesis.All),
+            titleLarge = s[IosTextStyle.Title3, IosTextVariant.Emphasized], titleMedium = s.headline.copy(fontWeight = FontWeight.SemiBold, fontSynthesis = FontSynthesis.All),
             titleSmall = s[IosTextStyle.Subheadline, IosTextVariant.Emphasized],
-            bodyLarge = s.body, bodyMedium = s.subheadline, bodySmall = s.footnote,
+            bodyLarge = s.body.copy(fontWeight = FontWeight.Normal), bodyMedium = s.subheadline, bodySmall = s.footnote,
             labelLarge = s[IosTextStyle.Body, IosTextVariant.Emphasized], labelMedium = s.caption1, labelSmall = s.caption2)
     }
     MaterialTheme(colorScheme = scheme, typography = typography,

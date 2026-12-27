@@ -2,6 +2,7 @@ package jp.keiphoto.hyperisland.ui
 
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,13 +24,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.R
 import jp.keiphoto.hyperisland.core.Conflict
@@ -56,22 +60,30 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
     val c = MaterialTheme.colorScheme
     val shell = if (backdrop != null) Modifier.runeGlass(backdrop, RoundedCornerShape(36.dp), c.surface.copy(alpha = .76f), c.surface, 5.dp)
         else Modifier.clip(RoundedCornerShape(36.dp)).background(c.surface)
-    Row(modifier.then(shell)
-        .padding(5.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(Triple("home", "ホーム", R.drawable.ic_ui_house), Triple("settings", "設定", R.drawable.ic_ui_settings)).forEach { (key, title, icon) ->
-            val chosen = page == key
-            val tint = if (chosen) c.primary else c.onSurfaceVariant
-            val interaction = remember { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            val scale by animateFloatAsState(if (pressed) .94f else 1f, spring(.8f, 500f), label = "tabPress")
-            Column(Modifier.weight(1f).testTag("tab_$key").graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(30.dp))
-                .background(if (chosen) c.surfaceVariant else Color.Transparent)
-                .selectable(chosen, interactionSource = interaction, indication = null, role = Role.Tab, onClick = { navigate(key) })
-                .heightIn(min = 58.dp).padding(vertical = 8.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Glyph(icon, tint, 24)
-                Text(title, color = tint, style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+    BoxWithConstraints(modifier.then(shell).padding(5.dp)) {
+        val segmentWidth = ((maxWidth - 4.dp) / 2).coerceAtLeast(0.dp)
+        val selectionX by animateDpAsState(if (page == "settings") segmentWidth + 4.dp else 0.dp,
+            spring(dampingRatio = .85f, stiffness = 420f), label = "tabSelection")
+        Box(Modifier.matchParentSize()) {
+            Box(Modifier.offset(x = selectionX).width(segmentWidth).fillMaxHeight()
+                .clip(CircleShape).background(c.surfaceVariant))
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Triple("home", "ホーム", R.drawable.ic_ui_house), Triple("settings", "設定", R.drawable.ic_ui_settings)).forEach { (key, title, icon) ->
+                val chosen = page == key
+                val tint = if (chosen) c.primary else c.onSurfaceVariant
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale by animateFloatAsState(if (pressed) .94f else 1f, spring(.8f, 500f), label = "tabPress")
+                Column(Modifier.weight(1f).testTag("tab_$key")
+                    .graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+                    .selectable(chosen, interactionSource = interaction, indication = null, role = Role.Tab, onClick = { navigate(key) })
+                    .heightIn(min = 56.dp).padding(vertical = 7.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Glyph(icon, tint, 23)
+                    Text(title, color = tint, style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+                }
             }
         }
     }
@@ -79,27 +91,39 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
 
 @Composable private fun Header(title: String) {
     Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(horizontal = 4.dp))
+        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
 }
 
 @Composable private fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, Modifier.padding(start = 16.dp, bottom = 1.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(color = MaterialTheme.colorScheme.surface, shape = IosContinuousShape(26.dp),
+            fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = IosContinuousShape(26.dp),
             modifier = Modifier.fillMaxWidth()) {
             Column(content = content)
         }
     }
 }
 
-@Composable private fun Separator() {
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+@Composable private fun Separator(withIcon: Boolean = false) {
+    HorizontalDivider(Modifier.padding(start = if (withIcon) 62.dp else 20.dp, end = 20.dp),
+        thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .82f))
 }
 
+@Composable private fun IconTile(icon: Int, color: Color) {
+    Box(Modifier.size(30.dp).clip(IosContinuousShape(8.dp)).background(color), contentAlignment = Alignment.Center) {
+        // Choose a contrasting glyph on bright yellow/green/cyan tiles, white on darker tones.
+        Glyph(icon, if (color.red * .2126f + color.green * .7152f + color.blue * .0722f > .67f) Color.Black else Color.White, 19)
+    }
+}
+
+/** Every interactive row reserves the same 20dp accessory column, even an unchecked choice.
+ *  Value text fills its assigned width and aligns at the END, never the row's intrinsic midpoint.
+ */
 @Composable private fun Item(
     title: String, detail: String? = null, icon: Int? = null, chosen: Boolean? = null,
-    enabled: Boolean = true, action: (() -> Unit)? = null
+    enabled: Boolean = true, action: (() -> Unit)? = null, iconColor: Color? = null
 ) {
     val c = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -110,16 +134,39 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
         chosen != null -> Modifier.selectable(chosen, interactionSource = interaction, indication = null, enabled = enabled, role = Role.RadioButton, onClick = action)
         else -> Modifier.clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = action)
     }
-    Row(Modifier.fillMaxWidth().background(c.surfaceVariant.copy(alpha = .65f * highlight))
+    val titleColor = if (enabled) c.onSurface else c.onSurfaceVariant
+    val valueStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
+    Row(Modifier.fillMaxWidth().background(c.surfaceVariant.copy(alpha = .65f * highlight.coerceIn(0f, 1f)))
         .then(tap).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (icon != null) Glyph(icon, c.primary, 22)
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) c.onSurface else c.onSurfaceVariant)
-        if (detail != null) Text(detail, Modifier.weight(.8f, fill = false), textAlign = TextAlign.End,
-            color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-        if (chosen == true) Glyph(R.drawable.ic_ui_check, c.primary, 20)
-        else if (action != null && chosen == null) Glyph(R.drawable.ic_ui_chevron_right, c.onSurfaceVariant.copy(alpha = .75f), 16)
+        if (icon != null) IconTile(icon, iconColor ?: c.primary)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val stack = detail != null && (maxWidth < 200.dp || LocalDensity.current.fontScale >= 1.5f)
+            if (stack) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = titleColor)
+                    Text(requireNotNull(detail), Modifier.fillMaxWidth().testTag("ios_row_value"),
+                        color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (detail != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium, color = titleColor)
+                    Text(detail, Modifier.weight(.92f, fill = true).testTag("ios_row_value"), textAlign = TextAlign.End,
+                        color = c.onSurfaceVariant, style = valueStyle)
+                }
+            } else {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = titleColor)
+            }
+        }
+        if (chosen != null || action != null) {
+            Box(Modifier.width(20.dp).heightIn(min = 24.dp).testTag("ios_row_accessory"),
+                contentAlignment = Alignment.CenterEnd) {
+                if (chosen == true) Glyph(R.drawable.ic_ui_check, c.primary, 20)
+                else if (chosen == null && action != null) Glyph(R.drawable.ic_ui_chevron_right, c.onSurfaceVariant.copy(alpha = .75f), 16)
+            }
+        }
     }
 }
 
@@ -137,6 +184,7 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
     val c = MaterialTheme.colorScheme
     val widthFraction by animateFloatAsState(if (state.running && !state.waitingForRestore) .68f else .48f,
         spring(dampingRatio = .85f, stiffness = 300f), label = "preview")
+    val dark = isSystemInDarkTheme()
     val status = when {
         state.waitingForRestore -> "復帰待ち"
         state.running -> "表示要求中"
@@ -144,20 +192,37 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
         state.decision == Decision.READY -> "準備完了"
         else -> "設定を確認"
     }
+    val statusIcon = when {
+        state.waitingForRestore || state.refreshPending -> R.drawable.ic_ui_refresh_cw
+        state.running -> R.drawable.ic_ui_activity
+        state.decision == Decision.READY -> R.drawable.ic_ui_circle_check
+        else -> R.drawable.ic_ui_info
+    }
+    val statusTint = when {
+        state.waitingForRestore || state.refreshPending -> c.onSurfaceVariant
+        state.running -> c.primary
+        state.decision == Decision.READY -> IosPalette.green(dark)
+        else -> IosPalette.orange(dark)
+    }
     Header("Hyper Island+")
-    Surface(color = c.surface, shape = IosContinuousShape(30.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(30.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth(widthFraction).height(48.dp).clip(CircleShape).background(Color.Black)) {
+                Box(Modifier.fillMaxWidth(widthFraction.coerceIn(.4f, .75f)).height(48.dp).clip(CircleShape).background(Color.Black)) {
                     val icon = if (mode == DisplayMode.STANDARD) IdleIcon.CLASSIC else idle.icon
                     Image(painterResource(icon.drawableId()), null, Modifier.align(Alignment.CenterStart).padding(start = 15.dp).size(23.dp))
                     Box(Modifier.align(Alignment.Center).size(9.dp).background(Color(0xFF27272A), CircleShape))
                 }
             }
-            Text(status, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            if (state.running) Text(timeLabel(state.secondsRemaining), style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Glyph(statusIcon, statusTint, 20)
+                Text(status, style = MaterialTheme.typography.headlineSmall,
+                    color = c.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
+            if (state.running) Text(timeLabel(state.secondsRemaining),
+                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                color = c.onSurface, fontWeight = FontWeight.SemiBold)
             else Text("プレビュー", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             IosActionButton(if (canStop) "停止" else "開始",
                 if (canStop) R.drawable.ic_ui_square else R.drawable.ic_ui_power,
@@ -165,39 +230,45 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
         }
     }
     Group {
-        Item("表示モード", mode.title(), icon = R.drawable.ic_ui_settings, action = settings)
+        Item("表示モード", mode.title(), icon = R.drawable.ic_ui_smartphone, action = settings, iconColor = IosPalette.indigo(dark))
         if (mode == DisplayMode.ALWAYS_ON) {
-            Separator()
-            Item("表示時間", "${idle.duration.seconds / 60}分", action = durationSettings)
+            Separator(withIcon = true)
+            Item("表示時間", "${idle.duration.seconds / 60}分", icon = R.drawable.ic_ui_timer, action = durationSettings, iconColor = IosPalette.orange(dark))
         }
     }
     if (state.decision != Decision.READY && !state.running && !state.refreshPending) {
-        Group { Item("通知と接続を確認", icon = R.drawable.ic_ui_activity, action = diagnostics) }
+        Group { Item("通知と接続を確認", icon = R.drawable.ic_ui_bell, action = diagnostics, iconColor = IosPalette.red(dark)) }
     }
 }
 
 @Composable
 fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean,
                  open: (String) -> Unit) {
+    val dark = isSystemInDarkTheme()
     Header("設定")
     Group("アイランド") {
-        Item("表示モード", mode.title(), action = { open("mode") })
+        Item("表示モード", mode.title(), icon = R.drawable.ic_ui_smartphone,
+            action = { open("mode") }, iconColor = IosPalette.indigo(dark))
         if (mode == DisplayMode.ALWAYS_ON) {
-            Separator()
-            Item("表示時間", "${idle.duration.seconds / 60}分", action = { open("duration") })
-            Separator()
-            Item("アイコン", idle.icon.label(), action = { open("icons") })
-            Separator()
-            Item("自動復帰", if (idle.autoResume) "オン" else "オフ", action = { open("recovery") })
+            Separator(withIcon = true)
+            Item("表示時間", "${idle.duration.seconds / 60}分", icon = R.drawable.ic_ui_timer,
+                action = { open("duration") }, iconColor = IosPalette.orange(dark))
+            Separator(withIcon = true)
+            Item("アイコン", idle.icon.label(), icon = R.drawable.ic_ui_shapes,
+                action = { open("icons") }, iconColor = IosPalette.purple(dark))
+            Separator(withIcon = true)
+            Item("自動復帰", if (idle.autoResume) "オン" else "オフ", icon = R.drawable.ic_ui_refresh_cw,
+                action = { open("recovery") }, iconColor = IosPalette.green(dark))
         }
     }
     Group {
-        Item("外観", if (glass) "Liquid Glass" else "不透明", action = { open("appearance") })
+        Item("外観", if (glass) "Liquid Glass" else "不透明", icon = R.drawable.ic_ui_palette,
+            action = { open("appearance") }, iconColor = IosPalette.teal(dark))
     }
-    Group {
-        Item("通知・診断", icon = R.drawable.ic_ui_activity, action = { open("diagnostics") })
-        Separator()
-        Item("このアプリについて", action = { open("about") })
+    Group("その他") {
+        Item("通知・診断", icon = R.drawable.ic_ui_bell, action = { open("diagnostics") }, iconColor = IosPalette.red(dark))
+        Separator(withIcon = true)
+        Item("このアプリについて", icon = R.drawable.ic_ui_info, action = { open("about") }, iconColor = IosPalette.blue(dark))
     }
 }
 
@@ -206,14 +277,17 @@ fun PreferencePage(page: String, mode: DisplayMode, idle: IdleSettings, glass: B
                    editable: Boolean, canSave: Boolean, setMode: (DisplayMode) -> Unit,
                    setDuration: (IdleDuration) -> Unit, setIcon: (IdleIcon) -> Unit,
                    setRestore: (Boolean) -> Unit, setGlass: (Boolean) -> Unit) {
+    val dark = isSystemInDarkTheme()
     when (page) {
         "mode" -> {
             Group {
                 Column(Modifier.selectableGroup()) {
                     DisplayMode.entries.forEachIndexed { i, value ->
-                        if (i > 0) Separator()
+                        if (i > 0) Separator(withIcon = true)
                         Item(value.title(), if (value == DisplayMode.STANDARD) "60秒" else "10〜60分",
-                            chosen = mode == value, enabled = editable, action = { setMode(value) })
+                            icon = if (value == DisplayMode.STANDARD) R.drawable.ic_ui_smartphone else R.drawable.ic_ui_activity,
+                            chosen = mode == value, enabled = editable, action = { setMode(value) },
+                            iconColor = if (value == DisplayMode.STANDARD) IosPalette.indigo(dark) else IosPalette.blue(dark))
                     }
                 }
             }
@@ -235,9 +309,9 @@ fun PreferencePage(page: String, mode: DisplayMode, idle: IdleSettings, glass: B
             Group {
                 Column(Modifier.selectableGroup()) {
                     IdleIcon.entries.forEachIndexed { i, value ->
-                        if (i > 0) Separator()
+                        if (i > 0) Separator(withIcon = true)
                         Item(value.label(), icon = value.drawableId(), chosen = idle.icon == value,
-                            enabled = editable, action = { setIcon(value) })
+                            enabled = editable, action = { setIcon(value) }, iconColor = Color.Black)
                     }
                 }
             }
