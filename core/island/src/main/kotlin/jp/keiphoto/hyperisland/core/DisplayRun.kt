@@ -6,16 +6,17 @@ enum class IdleIcon { CLASSIC, ORBIT, PULSE, SPARK;
         fun fromPreference(value: String?): IdleIcon = entries.firstOrNull { it.name == value } ?: CLASSIC
     }
 }
-data class IdleSettings(val duration: IdleDuration = IdleDuration.TEN, val autoResume: Boolean = false, val icon: IdleIcon = IdleIcon.CLASSIC)
-data class DisplayOptions(val mode: DisplayMode, val durationSeconds: Int, val autoResume: Boolean, val icon: IdleIcon = IdleIcon.CLASSIC) {
+data class IdleSettings(val duration: IdleDuration = IdleDuration.TEN, val autoResume: Boolean = false, val icon: IdleIcon = IdleIcon.CLASSIC, val label: String = "")
+data class DisplayOptions(val mode: DisplayMode, val durationSeconds: Int, val autoResume: Boolean, val icon: IdleIcon = IdleIcon.CLASSIC, val label: String = "") {
     init {
-        require(if (mode == DisplayMode.STANDARD) durationSeconds == ProbePolicy.DURATION_SECONDS && !autoResume && icon == IdleIcon.CLASSIC
+        require(if (mode == DisplayMode.STANDARD) durationSeconds == ProbePolicy.DURATION_SECONDS && !autoResume && icon == IdleIcon.CLASSIC && label.isEmpty()
             else IdleDuration.entries.any { it.seconds == durationSeconds })
+        require(LiveLabel.normalize(label) == label)
     }
     companion object {
         fun from(mode: DisplayMode, idle: IdleSettings = IdleSettings()) =
             if (mode == DisplayMode.STANDARD) DisplayOptions(mode, ProbePolicy.DURATION_SECONDS, false)
-            else DisplayOptions(mode, idle.duration.seconds, idle.autoResume, idle.icon)
+            else DisplayOptions(mode, idle.duration.seconds, idle.autoResume, idle.icon, LiveLabel.normalize(idle.label) ?: "")
     }
 }
 

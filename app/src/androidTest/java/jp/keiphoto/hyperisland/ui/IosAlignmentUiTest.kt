@@ -35,8 +35,8 @@ class IosAlignmentUiTest {
                 }
             }
         }
-        assertSharedRightEdge(rights("ios_row_accessory"), 7)
-        assertSharedRightEdge(rights("ios_row_value"), 5)
+        assertSharedRightEdge(rights("ios_row_accessory"), 8)
+        assertSharedRightEdge(rights("ios_row_value"), 6)
     }
 
     @Test fun checkingAnotherModeDoesNotMoveTrailingSlots() {

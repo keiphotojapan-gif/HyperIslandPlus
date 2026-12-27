@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     when (destination) {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
-                                            start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") })
+                                            start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") })
                                         "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
                                         "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
                                             destination, selectedMode, idleSettings, glass, editable, !saving,
@@ -148,6 +148,9 @@ class MainActivity : ComponentActivity() {
                                             { icon -> save { store.saveIdleIcon(icon) } },
                                             { enabled -> save { store.saveAutoResume(enabled) } },
                                             { enabled -> save { store.saveLiquidGlass(enabled) } })
+                                        "label" -> LiveLabelPage(idleSettings.label, editable && selectedMode == DisplayMode.ALWAYS_ON) { label ->
+                                            save { store.saveIdleLabel(label) }
+                                        }
                                         "diagnostics" -> DiagnosticsPage(
                                             state = state, listenerGranted = listenerGranted,
                                             observation = observation, identity = identity, packageName = packageName,
@@ -174,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                 "mode" -> "表示モード"
                                 "duration" -> "表示時間"
                                 "icons" -> "アイコン"
+                                "label" -> "Live Label"
                                 "recovery" -> "自動復帰"
                                 "appearance" -> "外観"
                                 "diagnostics" -> "通知・診断"

@@ -13,6 +13,7 @@ import jp.keiphoto.hyperisland.core.DisplayMode
 import jp.keiphoto.hyperisland.core.IdleDuration
 import jp.keiphoto.hyperisland.core.IdleSettings
 import jp.keiphoto.hyperisland.core.IdleIcon
+import jp.keiphoto.hyperisland.core.LiveLabel
 import androidx.datastore.preferences.core.booleanPreferencesKey
 
 private val Context.probePreferences by preferencesDataStore("probe_results")
@@ -22,11 +23,16 @@ class ProbeStore(private val context: Context) {
     private val durationKey = stringPreferencesKey("idle_duration")
     private val restoreKey = booleanPreferencesKey("idle_auto_restore")
     private val iconKey = stringPreferencesKey("idle_icon")
+    private val labelKey = stringPreferencesKey("idle_live_label")
     private val liquidGlassKey = booleanPreferencesKey("liquid_glass")
     val liquidGlass = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { it[liquidGlassKey] ?: true }
     suspend fun saveLiquidGlass(enabled: Boolean) { context.probePreferences.edit { it[liquidGlassKey] = enabled } }
     val idleSettings = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { prefs ->
-        IdleSettings(prefs[durationKey]?.let { runCatching { IdleDuration.valueOf(it) }.getOrNull() } ?: IdleDuration.TEN, prefs[restoreKey] ?: false, IdleIcon.fromPreference(prefs[iconKey]))
+        IdleSettings(prefs[durationKey]?.let { runCatching { IdleDuration.valueOf(it) }.getOrNull() } ?: IdleDuration.TEN, prefs[restoreKey] ?: false, IdleIcon.fromPreference(prefs[iconKey]), LiveLabel.normalize(prefs[labelKey] ?: "") ?: "")
+    }
+    suspend fun saveIdleLabel(raw: String) {
+        val label = requireNotNull(LiveLabel.normalize(raw)) { "Invalid Live Label" }
+        context.probePreferences.edit { if (label.isEmpty()) it.remove(labelKey) else it[labelKey] = label }
     }
     suspend fun saveIdleDuration(duration: IdleDuration) { context.probePreferences.edit { it[durationKey] = duration.name } }
     suspend fun saveIdleIcon(icon: IdleIcon) { context.probePreferences.edit { it[iconKey] = icon.name } }

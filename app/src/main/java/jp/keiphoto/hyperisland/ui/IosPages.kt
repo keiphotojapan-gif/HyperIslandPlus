@@ -180,7 +180,7 @@ private fun timeLabel(seconds: Int) = "%d:%02d".format(java.util.Locale.ROOT, se
 
 @Composable
 fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings, canStart: Boolean, canStop: Boolean,
-             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, durationSettings: () -> Unit, diagnostics: () -> Unit) {
+             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, durationSettings: () -> Unit, diagnostics: () -> Unit, labelSettings: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val widthFraction by animateFloatAsState(if (state.running && !state.waitingForRestore) .68f else .48f,
         spring(dampingRatio = .85f, stiffness = 300f), label = "preview")
@@ -234,6 +234,9 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
         if (mode == DisplayMode.ALWAYS_ON) {
             Separator(withIcon = true)
             Item("表示時間", "${idle.duration.seconds / 60}分", icon = R.drawable.ic_ui_timer, action = durationSettings, iconColor = IosPalette.orange(dark))
+            Separator(withIcon = true)
+            Item("ひとこと", idle.label.ifEmpty { "未設定" }, icon = R.drawable.ic_ui_message_square,
+                action = labelSettings, iconColor = IosPalette.teal(dark))
         }
     }
     if (state.decision != Decision.READY && !state.running && !state.refreshPending) {
@@ -256,6 +259,9 @@ fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean,
             Separator(withIcon = true)
             Item("アイコン", idle.icon.label(), icon = R.drawable.ic_ui_shapes,
                 action = { open("icons") }, iconColor = IosPalette.purple(dark))
+            Separator(withIcon = true)
+            Item("ひとこと", idle.label.ifEmpty { "未設定" }, icon = R.drawable.ic_ui_message_square,
+                action = { open("label") }, iconColor = IosPalette.teal(dark))
             Separator(withIcon = true)
             Item("自動復帰", if (idle.autoResume) "オン" else "オフ", icon = R.drawable.ic_ui_refresh_cw,
                 action = { open("recovery") }, iconColor = IosPalette.green(dark))
