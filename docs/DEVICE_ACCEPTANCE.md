@@ -43,3 +43,14 @@ OS が描く島の画面状態は取得していない。通知のカテゴリ/F
 | M1-05 | Fixed certificate matches across two signed builds |
 | M1-06 | In-place update succeeds; notification access and saved settings checked |
 | M1-07 | No automatic bypass of restricted settings |
+
+## M1 Alpha 02 / update diagnostics
+
+Alpha 01 CI passed (run 52058749741); persistent signing was not configured and the signed-update artifact was not produced. Alpha 02 acceptance pending.
+
+| Test | Acceptance |
+|---|---|
+| M1-08 | Version and public certificate SHA-256 agree with apksigner output |
+| M1-09 | Existing notification access grant is distinguished from live listener connection |
+| M1-10 | No signed artifact unless pinned certificate verification succeeds |
+| M1-11 | Signing setup never silently overwrites an existing remote key |

@@ -52,8 +52,8 @@ jobs:
           gradle-version: '8.11.1'
       - name: Verify frozen M0 conflict core
         run: bash scripts/verify-frozen-core.sh
-      - name: Unit tests, Android lint and debug APK
-        run: gradle --no-daemon :core:island:test :app:lintDebug :app:assembleDebug
+      - name: Unit tests, Android lint and APK builds
+        run: gradle --no-daemon :core:island:test :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,15 +62,23 @@ jobs:
           path: |
             core/island/build/reports/tests/test/
             app/build/reports/lint-results-debug.*
+            app/build/reports/lint-results-release.*
           if-no-files-found: ignore
-      - name: Upload debug APK
+      - name: Prepare diagnostic APK and public certificate
+        shell: bash
+        run: |
+          mkdir -p diagnostic-output
+          cp app/build/outputs/apk/debug/app-debug.apk diagnostic-output/
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs diagnostic-output/app-debug.apk > diagnostic-output/signing-certificate.txt
+      - name: Upload diagnostic debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: hyper-island-plus-unsigned-update-test-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: hyper-island-plus-diagnostic-debug-apk
+          path: diagnostic-output/
           if-no-files-found: error
 
       - name: Build consistently signed update APK
+        id: sign
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop/m0'
         env:
           KEYSTORE_B64: ${{ secrets.HYPER_SIGNING_KEYSTORE }}
@@ -81,6 +89,8 @@ jobs:
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] && [ -z "$KEYSTORE_PASSWORD" ] && [ -z "$EXPECTED_CERT" ]; then
             echo "::notice::Persistent signing not configured; debug APK is for diagnostics only."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            printf '%s\n' '### Signed update: NOT CONFIGURED' 'Only the diagnostic debug APK was produced. Do not use it for routine updates.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$EXPECTED_CERT" ]; then
@@ -91,7 +101,6 @@ jobs:
           KEY="$RUNNER_TEMP/hyper-signing.p12"
           trap 'rm -f "$KEY"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEY"
-          gradle --no-daemon :app:assembleRelease
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p signed-output
           "$TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/hyper-aligned.apk"
@@ -100,10 +109,12 @@ jobs:
           ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signed-output/signing-certificate.txt)"
           test -n "$ACTUAL"
           test "$(printf '%s' "$ACTUAL" | tr '[:upper:]' '[:lower:]' | tr -d ':')" = "$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          printf '%s\n' '### Signed update: VERIFIED' "Public certificate SHA-256: $ACTUAL" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload persistent-signature APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/m0'
+        if: steps.sign.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: hyper-island-plus-signed-update
           path: signed-output/
-          if-no-files-found: ignore
+          if-no-files-found: error

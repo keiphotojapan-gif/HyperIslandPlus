@@ -1,4 +1,4 @@
-# Hyper Island+ · M1 Alpha 01
+# Hyper Island+ · M1 Alpha 02
 
 ![Project architecture](docs/images/m1-overview.svg)
 
@@ -11,14 +11,18 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | 工程 | 状態 |
 |---|---|
 | M0 / 純正表示 | v0.0.1 で実機確認。初期版復元後の CI も成功 |
-| M1 / 表示モード | 0.1.0-m1-alpha01 ソース実装。CI・実機未確認 |
-| M1 / 継続署名 | CI と初回設定スクリプトを実装。秘密情報の登録が必要 |
+| M1 / 表示モード | Alpha 01 のCIは成功。Alpha 02 は署名診断UI・配布手順を追加、再CI・実機未確認 |
+| M1 / 継続署名 | Alpha 01 CIでは未登録と確認。Alpha 02で安全な再実行・証明書確認を改善 |
 | M1 / 自動復帰・永久表示 | 未実装 |
 | M2 / 拡張機能 | 計画 |
 | M3 / AI・独自アニメーション | 計画 |
 | M4 / 高度なシステム統合 | 計画 |
 
 初期版の実機で音楽との一時的な並列表示があった。v0.0.2–0.0.4 の競合変更後に表示不能となり、v0.0.1 の全ファイルを復元したところ、2026-12-27 にホーム画面の TEST 表示が再確認された。実機画像ではアプリ内部に戻った際に島が見えない状態も確認されており、通知の送信時間と実際の描画時間は別に扱う。完全な排他制御や永久表示は未確認。
+
+## 検証記録
+
+[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。次の Alpha 02 では Release APK のコンパイル・Lint も実行し、署名の有無をジョブ概要と成果物名で区別する。
 
 ## 01 / 表示モード
 
@@ -51,7 +55,7 @@ flowchart TD
 
 GitHub Actions の一時的なデバッグ署名を配布用に使い続けると、更新時の証明書不一致が発生し得る。継続更新には同一 applicationId、同一署名鍵、増加する versionCode が必要。
 
-今回の applicationId は従来と同じ jp.keiphoto.hyperisland、versionCode は5。過去の4以下から更新できる番号だが、初回の固定署名への移行は証明書が違えばアンインストールが必要。
+今回の applicationId は従来と同じ jp.keiphoto.hyperisland、versionCode は6。過去の5以下から更新できる番号だが、初回の固定署名への移行は証明書が違えばアンインストールが必要。
 
 ### 初回署名設定（管理者が一度だけ実施）
 
@@ -61,13 +65,17 @@ GitHub Actions の一時的なデバッグ署名を配布用に使い続ける�
 bash scripts/setup-signing.sh
 ```
 
-鍵はリポジトリ外で作成し、HYPER_SIGNING_KEYSTORE / HYPER_SIGNING_PASSWORD を Actions secrets に、証明書の SHA-256 を HYPER_SIGNING_CERT_SHA256 変数に登録する。鍵とパスワードの安全なバックアップが必須。Codespace の削除前に必ず保管する。スクリプトは既存のローカル鍵を上書きしない。登録済み鍵を再生成しないこと。秘密を公開リポジトリ、チャット、ログに貼らない。
+鍵はリポジトリ外で作成し、HYPER_SIGNING_KEYSTORE / HYPER_SIGNING_PASSWORD を Actions secrets に、証明書の SHA-256 を HYPER_SIGNING_CERT_SHA256 変数に登録する。鍵とパスワードの安全なバックアップが必須。Codespace の削除前に必ず保管する。スクリプトは最初にリモートの設定を確認し、既存の秘密情報や証明書を上書きしない。登録中断時は同じローカル鍵で再実行できる。既存の証明書と一致しない場合や、不明な既存Secretsがある場合は停止する。登録済み鍵を再生成しないこと。秘密を公開リポジトリ、チャット、ログに貼らない。
 
-署名設定後、develop/m0 への push で CI が release APK を署名し、apksigner で証明書を照合する。成果物 hyper-island-plus-signed-update の HyperIslandPlus.apk を継続更新に使う。未設定時は署名版が生成されない。debug APK は動作検証専用で、継続更新用ではない。
+署名設定後、develop/m0 への新しい push、または該当する push 実行の Re-run all jobs で CI を実行する。署名設定が揃えば release APK に署名し、apksigner で公開証明書を照合する。成果物 hyper-island-plus-signed-update の HyperIslandPlus.apk を継続更新に使う。未設定時は署名版が生成されない。hyper-island-plus-diagnostic-debug-apk は動作検証専用で、継続更新用ではない。固定署名の照合に成功した場合だけ hyper-island-plus-signed-update をアップロードする。アプリ内「更新情報」でも実際のバージョンと証明書 SHA-256 を表示する。
+
+![更新情報のUI構成図](docs/images/update-diagnostics.svg)
+
+図は設計図であり、実機スクリーンショットではない。
 
 ### 制限付き設定
 
-Android の保護機能であり、アプリ自身による無断解除は行わない。固定署名による上書き更新で既存の設定・通知アクセスの保持を目指すが、Android / HyperOS の判断により再許可が求められる可能性は残る。通知アクセス未接続時はアプリ内からアプリ情報と通知アクセス設定を開ける。接続済みなら再設定を促さない。
+Android の保護機能であり、アプリ自身による無断解除は行わない。固定署名による上書き更新で既存の設定・通知アクセスの保持を目指すが、Android / HyperOS の判断により再許可が求められる可能性は残る。通知アクセス未接続時はアプリ内からアプリ情報と通知アクセス設定を開ける。接続済みなら再設定を促さない。サービス接続と通知アクセスの許可状態を分離して表示し、許可済み・未接続の場合も無条件に制限付き設定の再許可を求めない。OSの保護は変更しない。
 
 ## 04 / 実機テスト
 
@@ -89,4 +97,4 @@ bash scripts/verify-frozen-core.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:lintDebug :app:assembleDebug
 ```
 
-以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。現時点で M1 の実機表示、署名版生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。
+以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01 はCI合格済み、Alpha 02はCI・実機未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。

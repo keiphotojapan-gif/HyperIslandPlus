@@ -1,6 +1,8 @@
 package jp.keiphoto.hyperisland
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -16,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.core.Conflict
@@ -35,15 +39,25 @@ import jp.keiphoto.hyperisland.core.FocusAccess
 import jp.keiphoto.hyperisland.island.ProbeRuntime
 import jp.keiphoto.hyperisland.island.label
 import jp.keiphoto.hyperisland.platform.ProbeStore
+import jp.keiphoto.hyperisland.platform.BuildIdentity
+import jp.keiphoto.hyperisland.platform.IslandListener
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var listenerGranted by mutableStateOf<Boolean?>(null)
+    private fun refreshListenerGrant() {
+        listenerGranted = runCatching {
+            requireNotNull(getSystemService(NotificationManager::class.java)).isNotificationListenerAccessGranted(ComponentName(this, IslandListener::class.java))
+        }.getOrNull()
+    }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ProbeRuntime.refresh(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         ProbeRuntime.initialize(this)
         val store = ProbeStore(applicationContext)
+        val identity = BuildIdentity.read(applicationContext)
+        refreshListenerGrant()
         setContent {
             val dark = isSystemInDarkTheme()
             MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF8FA8FF), background = Color(0xFF101114), surface = Color(0xFF181A20)) else lightColorScheme(primary = Color(0xFF2850E8), background = Color(0xFFF5F6FA), surface = Color.White)) {
@@ -81,13 +95,17 @@ class MainActivity : ComponentActivity() {
                             Detail("Focus通知", when(state.capability?.focus) { FocusAccess.GRANTED -> "許可済み"; FocusAccess.DENIED -> "未許可"; else -> "不明" })
                             Detail("アプリ通知", when(state.capability?.notifications) { true -> "有効"; false -> "無効"; null -> "未確認" })
                             Detail("通知アクセス", if (state.connected) "接続済み" else "未接続")
+                            Detail("通知アクセスの許可", when { state.connected -> "許可済み"; listenerGranted == true -> "許可済み"; listenerGranted == false -> "未許可"; else -> "未確認" })
                             Detail("競合候補", when(state.conflict) { Conflict.CLEAR -> "観測範囲でなし"; Conflict.RESERVED -> "あり（純正優先）"; Conflict.UNKNOWN -> "不明" })
                             Text("通知の本文・送信者・楽曲名などは保存しません。純正アイランドの実描画を直接検出する機能ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedButton(onClick = { if (Build.VERSION.SDK_INT >= 33 && state.capability?.notifications != true) requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("アプリ通知の設定") }
-                            if (!state.connected) {
+                            if (!state.connected && listenerGranted != true) {
                                 OutlinedButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("通知アクセスを設定") }
-                                Text("Androidが制限付き設定を表示する場合は、アプリ情報から自分で許可してください。既に接続済みの場合は再設定不要です。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Androidが制限付き設定を表示する場合は、アプリ情報から自分で許可してください。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 TextButton(onClick = { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("アプリ情報を開く") }
+                            } else if (!state.connected) {
+                                Text("通知アクセスは許可済みです。サービスが未接続のため診断情報を更新してください。許可をやり直す必要があるとは限りません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }) { Text("接続設定を確認") }
                             }
                             TextButton(onClick = { openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }) { Text("Focus通知・チャンネルの設定を確認") }
                         }
@@ -129,7 +147,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Button(onClick = { ProbeRuntime.start(this@MainActivity, selectedMode) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（10分試験）") }
                             OutlinedButton(onClick = { ProbeRuntime.stop(this@MainActivity) }, enabled = state.running || state.refreshPending, modifier = Modifier.fillMaxWidth()) { Text("停止") }
-                            TextButton(onClick = { ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
+                            TextButton(onClick = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
                             Text("送信後にホームへ戻り、パンチホール付近を確認。音楽再生などを開始した場合は、検知できた競合に限り自アプリの通知を停止します。自動再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Section("04  実機観測結果") {
@@ -141,14 +159,25 @@ class MainActivity : ComponentActivity() {
                             }
                             TextButton(onClick = { scope.launch { runCatching { store.clear() }.onFailure { error = "消去できませんでした" } } }) { Text("観測結果を消去") }
                         }
+                        Section("05  アプリの更新情報") {
+                            Detail("バージョン", identity?.versionName ?: "取得不可")
+                            Detail("バージョンコード", identity?.versionCode?.toString() ?: "取得不可")
+                            Detail("パッケージ", packageName)
+                            Detail("ビルド種別", when (identity?.debuggable) { true -> "デバッグ"; false -> "非デバッグ"; null -> "取得不可" })
+                            Text("署名証明書 SHA-256", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            SelectionContainer {
+                                Text(identity?.certificateSha256?.ifEmpty { listOf("取得不可") }?.joinToString("\n") ?: "取得不可", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text("M1 開発版：表示時間の延長のみを検証。自動復帰・永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha01", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha02", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
-    override fun onResume() { super.onResume(); ProbeRuntime.refresh(this) }
+    override fun onResume() { super.onResume(); refreshListenerGrant(); ProbeRuntime.refresh(this) }
     private fun openSettings(action: String) {
         val intent = Intent(action).apply { if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) putExtra(Settings.EXTRA_APP_PACKAGE, packageName); if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) data = Uri.parse("package:$packageName") }
         runCatching { startActivity(intent) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
