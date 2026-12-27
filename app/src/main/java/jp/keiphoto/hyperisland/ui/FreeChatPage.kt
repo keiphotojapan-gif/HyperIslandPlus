@@ -35,6 +35,9 @@ import jp.keiphoto.hyperisland.ai.GeminiClient
 import jp.keiphoto.hyperisland.ai.GeminiKeyVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import jp.keiphoto.hyperisland.core.AssistantCommand
+import jp.keiphoto.hyperisland.core.AssistantParser
+import jp.keiphoto.hyperisland.core.DisplayMode
 import jp.keiphoto.hyperisland.core.ChatAnswer
 import jp.keiphoto.hyperisland.core.ChatMessage
 import jp.keiphoto.hyperisland.core.ChatRole
@@ -51,7 +54,9 @@ fun FreeChatPage(
     active: Boolean = true,
     popup: Boolean = false,
     persistentKey: Boolean = true,
-    onExecute: ((String) -> Boolean)? = null
+    onExecute: ((String) -> Boolean)? = null,
+    onPopupExpanded: (Boolean) -> Unit = {},
+    onClose: (() -> Unit)? = null
 ) {
     val c = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -97,6 +102,10 @@ fun FreeChatPage(
     LaunchedEffect(phase, voice.level) { onPhase(phase, voice.level) }
     LaunchedEffect(active, foreground) { voice.setForeground(active && foreground) }
     DisposableEffect(Unit) { onDispose { onPhase(IntelligencePhase.IDLE, 0f) } }
+    val compact = popup && keyLoaded && !keyBusy && FreeChat.validKey(key) && consent && !showConnection &&
+        history.isEmpty() && proposal == null && phase == IntelligencePhase.IDLE && !busy &&
+        error == null && voice.error == null
+    LaunchedEffect(compact) { onPopupExpanded(!compact) }
     val receiveText: (String) -> Unit = { value ->
         if (value.length <= FreeChat.MAX_INPUT) { draft = value; proposal = null; confirmedProposal = null; error = null }
         else error = "認識した文章が長すぎます。"
@@ -159,6 +168,7 @@ fun FreeChatPage(
     fun startVoice() {
         if (!activeNow || !foreground || busy || !consent || !FreeChat.validKey(key)) return
         proposal = null
+        confirmedProposal = null
         error = null
         voice.clearError()
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -170,18 +180,21 @@ fun FreeChatPage(
         if (history.isNotEmpty() && !busy) scroll.animateScrollTo(scroll.maxValue)
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
-          verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Hyper Intelligence", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.onBackground)
+            Text("Hyper Intelligence", style = if (popup) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = c.onBackground, maxLines = 1)
             Text(if (consent && FreeChat.validKey(key)) "Gemini · 接続設定済み" else "Gemini · 初回設定",
                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
-        IconButton(onClick = { showConnection = !showConnection }, enabled = !busy && !voice.listening) {
+        if (popup) IntelligenceOrb(phase, voice.level, Modifier.size(32.dp))
+        IconButton(onClick = { showConnection = !showConnection }, enabled = active && !busy && !voice.listening) {
             Icon(painterResource(R.drawable.ic_ui_settings), contentDescription = "接続設定")
         }
+        if (onClose != null) TextButton(onClick = onClose) { Text("閉じる") }
     }
+    if (!compact) {
+      Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+          verticalArrangement = Arrangement.spacedBy(14.dp)) {
     if (showConnection || !FreeChat.validKey(key) || !consent) {
     Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,7 +231,7 @@ fun FreeChatPage(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = consent, enabled = !busy && !voice.listening, onCheckedChange = {
                     consent = it
-                    if (!it) { voice.cancelRecognition(); voice.stopSpeech(); history = emptyList(); proposal = null; draft = ""; error = null }
+                    if (!it) { voice.cancelRecognition(); voice.stopSpeech(); voice.clearError(); history = emptyList(); proposal = null; confirmedProposal = null; draft = ""; error = null }
                 }, modifier = Modifier.testTag("free_chat_consent"))
                 Text("課金なしのプロジェクトを使用し、入力と直近の会話をGoogle Geminiへ送信することに同意する。",
                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -232,7 +245,7 @@ fun FreeChatPage(
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        IntelligenceOrb(phase, voice.level, Modifier.size(if (popup) 56.dp else 100.dp))
+        if (!popup) IntelligenceOrb(phase, voice.level, Modifier.size(100.dp))
         Text(when (phase) {
             IntelligencePhase.LISTENING -> "聞いています"
             IntelligencePhase.THINKING -> "考えています"
@@ -243,7 +256,7 @@ fun FreeChatPage(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(enabled = !busy && !voice.listening, onClick = {
-            voice.stopSpeech(); history = emptyList(); proposal = null; draft = ""; error = null
+            voice.stopSpeech(); history = emptyList(); proposal = null; confirmedProposal = null; draft = ""; error = null
         }) { Text("履歴消去") }
         TextButton(onClick = { speakReplies = !speakReplies; if (!speakReplies) voice.stopSpeech() }) {
             Text(if (speakReplies) "読み上げオン" else "読み上げオフ")
@@ -266,18 +279,19 @@ fun FreeChatPage(
         Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("AIの操作候補", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.titleMedium)
+                if (popup) PopupCommandSummary(value)
+                else Text(value, style = MaterialTheme.typography.titleMedium)
                 if (onExecute == null) {
                     IosActionButton("操作画面で確認", R.drawable.ic_ui_check, !busy, false,
                         { onReview(value) }, Modifier.fillMaxWidth().testTag("free_chat_review"))
                 } else if (confirmedProposal == value) {
-                    IosActionButton("実行", R.drawable.ic_ui_check, !busy && active, true, {
+                    IosActionButton("実行", R.drawable.ic_ui_check, !busy && active && foreground && consent && !voice.listening, true, {
                         val accepted = onExecute(value)
                         error = if (accepted) "操作を受け付けました。実際の表示は端末で確認してください。" else "現在の状態では操作できません。"
                         confirmedProposal = null; proposal = null
                     }, Modifier.fillMaxWidth())
                     TextButton(onClick = { confirmedProposal = null }) { Text("キャンセル") }
-                } else IosActionButton("操作を確認", R.drawable.ic_ui_check, !busy && active, false,
+                } else IosActionButton("操作を確認", R.drawable.ic_ui_check, !busy && active && foreground && consent && !voice.listening, false,
                     { confirmedProposal = value }, Modifier.fillMaxWidth())
                 Text("実行には明示的な確認が必要です。", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
@@ -295,18 +309,19 @@ fun FreeChatPage(
         TextButton(onClick = { voice.cancelRecognition() }) { Text("取消") }
     }
       }
+    } else Spacer(Modifier.weight(1f))
       Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(26.dp),
           modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           BasicTextField(value = draft, onValueChange = { if (it.length <= FreeChat.MAX_INPUT) { draft = it; proposal = null; confirmedProposal = null } },
             enabled = active && !busy && !voice.listening, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
-            cursorBrush = SolidColor(c.primary), maxLines = 3,
+            cursorBrush = SolidColor(c.primary), singleLine = compact, maxLines = if (compact) 1 else 3,
             modifier = Modifier.weight(1f).testTag("free_chat_input"),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 10.dp, top = 10.dp, bottom = 10.dp),
                     contentAlignment = Alignment.CenterStart) {
-                    if (draft.isEmpty()) Text("メッセージを入力", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    if (draft.isEmpty()) Text(if (popup) "検索または質問" else "メッセージを入力", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     inner()
                 }
             })
@@ -333,4 +348,29 @@ fun FreeChatPage(
             startVoice()
         }) { Text("開始") } },
         dismissButton = { TextButton(onClick = { voiceConsent = false }) { Text("キャンセル") } })
+}
+
+/** Locally typed presentation. No model-provided HTML, links or arbitrary cards. */
+@Composable
+private fun PopupCommandSummary(raw: String) {
+    val c = MaterialTheme.colorScheme
+    val command = AssistantParser.parse(raw)
+    val (title, value, icon) = when (command) {
+        AssistantCommand.Start -> Triple("アイランド", "開始", R.drawable.ic_ui_play)
+        AssistantCommand.Stop -> Triple("アイランド", "停止", R.drawable.ic_ui_activity)
+        is AssistantCommand.Duration -> Triple("表示時間", "${command.duration.seconds / 60}分", R.drawable.ic_ui_timer)
+        is AssistantCommand.Mode -> Triple("表示モード", if (command.mode == DisplayMode.STANDARD) "Standard" else "Always-On", R.drawable.ic_ui_smartphone)
+        is AssistantCommand.Label -> Triple("ひとこと", command.label.ifEmpty { "消去" }, R.drawable.ic_ui_message_square)
+        is AssistantCommand.Profile -> Triple("プロファイル", command.slot.number.toString(), R.drawable.ic_ui_shapes)
+        else -> Triple("操作候補", raw, R.drawable.ic_ui_info)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(38.dp).background(c.surfaceVariant, IosContinuousShape(12.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = c.primary)
+        }
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Text(value, Modifier.weight(1f), textAlign = TextAlign.End,
+            style = MaterialTheme.typography.titleMedium, color = c.onSurface, fontWeight = FontWeight.SemiBold)
+    }
 }

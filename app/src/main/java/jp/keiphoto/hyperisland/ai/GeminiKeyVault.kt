@@ -13,12 +13,13 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Personal BYOK. Android Keystore holds the non-exportable key; preferences contain ciphertext only.
  * This does not protect a credential on a compromised/unlocked rooted device. Never embed a shared key. */
-class GeminiKeyVault(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("gemini_credentials_v1", Context.MODE_PRIVATE)
+class GeminiKeyVault(context: Context, namespace: String = "v1") {
+    private val alias = "hyper_island_gemini_aes_$namespace"
+    private val prefs = context.applicationContext.getSharedPreferences("gemini_credentials_$namespace", Context.MODE_PRIVATE)
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private fun existing(): SecretKey? = store().getKey(ALIAS, null) as? SecretKey
+    private fun existing(): SecretKey? = store().getKey(alias, null) as? SecretKey
     private fun encryptionKey(): SecretKey = existing() ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-        init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256).setRandomizedEncryptionRequired(true).build())
         generateKey()
@@ -45,10 +46,9 @@ class GeminiKeyVault(context: Context) {
     }
     fun clear() {
         check(prefs.edit().remove("encrypted").commit())
-        store().deleteEntry(ALIAS)
+        store().deleteEntry(alias)
     }
     companion object {
-        private const val ALIAS = "hyper_island_gemini_aes_v1"
         private val AAD = "HyperIslandPlus:Gemini:v1".toByteArray(Charsets.UTF_8)
     }
 }
