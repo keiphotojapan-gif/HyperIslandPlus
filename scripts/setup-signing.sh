@@ -67,8 +67,22 @@ if [ -n "$remote_cert" ] && [ "$remote_cert" != "$cert" ]; then
 fi
 # Pin the certificate first so an interrupted registration can be resumed with the same key.
 if [ -z "$remote_cert" ]; then gh variable set HYPER_SIGNING_CERT_SHA256 --repo "$repo" --body "$cert"; fi
-if ! $remote_key; then base64 < "$key" | tr -d '\n' | gh secret set HYPER_SIGNING_KEYSTORE --repo "$repo"; fi
-if ! $remote_pass; then gh secret set HYPER_SIGNING_PASSWORD --repo "$repo" < "$passfile"; fi
+if ! $remote_key; then base64 < "$key" | tr -d '\n' | gh secret set HYPER_SIGNING_KEYSTORE --repo "$repo" --app actions; fi
+if ! $remote_pass; then gh secret set HYPER_SIGNING_PASSWORD --repo "$repo" --app actions < "$passfile"; fi
+# Verify remote configuration names and the public pin after registration.
+# Never print either secret value or ask the owner to disclose it.
+registered="$(gh secret list --repo "$repo" --app actions --json name --jq '.[].name')"
+for name in HYPER_SIGNING_KEYSTORE HYPER_SIGNING_PASSWORD; do
+  if ! grep -Fxq "$name" <<< "$registered"; then
+    echo "Missing remote Actions secret: $name; retain the original local key and retry." >&2
+    exit 1
+  fi
+done
+registered_cert="$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name=="HYPER_SIGNING_CERT_SHA256") | .value' | normalize)"
+if [ "$registered_cert" != "$cert" ]; then
+  echo "Remote public certificate pin could not be confirmed. Do not regenerate the key." >&2
+  exit 1
+fi
 echo "Signing settings registered. Public certificate SHA256: $cert"
 echo "Back up $dir outside ephemeral Codespaces. Never commit or share the key/password."
-echo "Open the latest push build in Actions and use Re-run all jobs, or push a new commit on develop/m0."
+echo "Re-run the latest push build or run the Android M1 verification workflow on develop/m0."
