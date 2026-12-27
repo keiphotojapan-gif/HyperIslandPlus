@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -90,14 +91,14 @@ fun IosToggleRow(title: String, checked: Boolean, enabled: Boolean, change: (Boo
     )
     val stretch by animateFloatAsState(if (pressed || drag != null) 2f else 0f,
         spring(dampingRatio = .8f, stiffness = 650f), label = "switchPress")
-    Row(Modifier.fillMaxWidth().toggleable(
+    Row(Modifier.fillMaxWidth().testTag("ios_toggle_row").toggleable(
         value = checked, enabled = enabled, role = Role.Switch,
         interactionSource = interaction, indication = null, onValueChange = change
     ).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
-        Box(Modifier.size(width = IosSwitchGeometry.TRACK_WIDTH.dp, height = 44.dp)
+        Box(Modifier.testTag("ios_toggle_track").size(width = IosSwitchGeometry.TRACK_WIDTH.dp, height = 44.dp)
             .graphicsLayer { alpha = if (enabled) 1f else .5f }
             .pointerInput(enabled, checked, rtl, density) {
                 if (enabled) detectHorizontalDragGestures(
@@ -139,7 +140,7 @@ fun IosActionButton(title: String, icon: Int, enabled: Boolean, prominent: Boole
         spring(dampingRatio = .8f, stiffness = 500f), label = "buttonPress")
     val bg = if (!enabled) c.surfaceVariant else if (prominent) IosPalette.prominent(dark) else c.surfaceVariant
     val fg = if (!enabled) c.onSurfaceVariant else if (prominent) c.onPrimary else c.onSurface
-    Row(modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .55f }
+    Row(modifier.testTag("ios_action").graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .55f }
         .clip(CircleShape).background(bg).clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
         .heightIn(min = 50.dp).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -160,7 +161,7 @@ fun IosNavigationBar(title: String, back: () -> Unit, backdrop: RuneBackdrop?, m
         .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(title, Modifier.padding(horizontal = 58.dp), style = MaterialTheme.typography.titleMedium,
             color = c.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.align(Alignment.CenterStart).size(44.dp)
+        Box(Modifier.align(Alignment.CenterStart).testTag("ios_back").size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (backdrop != null) Modifier.runeGlass(backdrop, RoundedCornerShape(22.dp),
                 c.surface.copy(alpha = .78f), c.surface, 5.dp)

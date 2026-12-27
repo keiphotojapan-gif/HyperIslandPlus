@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -63,7 +64,7 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val scale by animateFloatAsState(if (pressed) .94f else 1f, spring(.8f, 500f), label = "tabPress")
-            Column(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(30.dp))
+            Column(Modifier.weight(1f).testTag("tab_$key").graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(30.dp))
                 .background(if (chosen) c.surfaceVariant else Color.Transparent)
                 .selectable(chosen, interactionSource = interaction, indication = null, role = Role.Tab, onClick = { navigate(key) })
                 .heightIn(min = 58.dp).padding(vertical = 8.dp, horizontal = 4.dp),

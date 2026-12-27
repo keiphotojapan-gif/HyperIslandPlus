@@ -97,6 +97,16 @@ Alpha 09（Code 13）の固定署名APKは [開発ブランチのActions](https:
 
 競合判定、通知送信、復帰、権限、保存設定、固定署名を変更しない。Inter、Lucide、Glasmioのトークン・文字スタイルとLiquidDroidの上流ソースを維持する。Appleの固有フォント・ロゴ・SF Symbols・壁紙は収録せず、完全なUIKitの再現を保証しない。
 
+### Alpha 09 / Android UI 自動検証の追加
+
+![UI自動検証の範囲](docs/images/ui-verification.svg)
+
+従来のJVMテスト・Lint・署名ビルドに加えて、別の [Android UI interaction verification](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/workflows/ui-verification.yml) ワークフローを追加。Android 35の標準エミュレーターで、Compose UIのクリック、ドラッグ、無効状態、戻る、選択、設定保存とActivity再生成を検証する。実装済みのテストは9件。テスト用セマンティックタグを追加する以外、画面・動作・既存設定を変更しない。アプリのVersion Code 13は維持。
+
+通常の署名ビルドから独立して動き、署名鍵や通知アクセス許可を使用しない。テスト環境の設定のみを書き換える。標準AndroidではHyperOS固有のFocusプロトコル・実際の純正島・端末GPUの描画性能を確認できないため、これらは引き続き実機検証が必要。UIテストの実行結果は未確認。依存関係・エミュレーター起動・テスト成功の確認後に実績を記録する。
+
+参考：[Android Developers / Compose testing](https://developer.android.com/develop/ui/compose/testing) ・ [Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner/tree/a421e43855164a8197daf9d8d40fe71c6996bb0d)。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
