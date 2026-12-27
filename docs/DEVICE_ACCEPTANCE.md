@@ -163,3 +163,6 @@ Alpha 01 signed build [52085436837](https://github.com/keiphotojapan-gif/HyperIs
 
 ## M3 Alpha 03
 Alpha 02 signed build 52086450360 and UI verification 52086450490 succeeded; artifact 17966718844. Live API remains untested. Code 19 adds foreground speech recognition, explicit mic consent, 25-second timeout, optional local Japanese TTS, original edge/orb state animation, fixed bottom composer with IME padding. No automatic transcript submission. Pending CI, microphone permission and denial, service availability, lifecycle cancellation, local TTS, actual API, native island regression. Key remains memory only. Existing fake-transport UI tests adapt to fixed composer tags.
+
+## M3 Alpha 04
+Alpha 03 signed build and UI verification passed. Code 20: Gemini fixed-model transport, encrypted user key vault, translucent foreground popup and explicit in-panel confirmation. Billing disabled project required; API does not enforce account tier. Pending CI, device layout, key restore/delete, microphone/TTS, actual Gemini request and native Focus regression.

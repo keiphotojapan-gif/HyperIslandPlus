@@ -1,4 +1,4 @@
-# Hyper Island+ · M3 Alpha 03 / Voice Intelligence
+# Hyper Island+ · M3 Alpha 04 / Gemini Popup
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -177,6 +177,14 @@ AI操作タブから「AIと会話」を選び、[OpenRouter APIキー](https://
 
 独自の画面端発光とオーブを待機・認識・生成・読み上げの4状態で切り替える。マイク認識のRMSに応じて発光を変化させる。認識は利用者の明示操作とRECORD_AUDIO許可後のみ、最大25秒。端末内認識を優先し、通常の認識サービスでは外部送信される可能性を説明する。初回許可後は再度マイクを押して開始する。認識文字は編集・送信操作までAIに送信しない。日本語の端末内音声が利用可能な場合のみ、明示的にオンにした読み上げを実施する。画面離脱・Activity一時停止時は音声処理を停止する設計。本文だけをスクロールし、入力欄とマイク・送信を下部固定し、IME余白を考慮する。APIキーは引き続き画面内メモリのみ。無料ルート・操作確認・純正島の競合判定は保持する。Apple非公開実装ではなくアプリ内独自描画。音声サービス互換性、画面端の品質、ライフサイクルとCIは未確認。
 
+## M3 Alpha 04 / Gemini Popup
+
+![Gemini popup](docs/images/gemini-popup.svg)
+
+Alpha 03の署名CIとUI検証は合格。[署名APK](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52088529065/artifacts/17967836235)。
+
+AIと会話から透明な前景Activityを起動し、画面上部の黒い角丸パネル内で入力・音声認識・回答・操作確認を完結させる。純正Focus通知の描画領域を拡張する機能ではなく、Androidの通常Activityであり、他アプリに対する常駐オーバーレイは使わない。Gemini 3.5 Flash-Lite固定のgenerateContentを使用し、有料モデルへのフォールバックや検索ツールは使用しない。課金設定は利用者のGoogleプロジェクトに依存するため課金無効のプロジェクトが必要。キーは初回保存時にAndroid KeystoreのAES-GCMで暗号化し、削除可能。会話は画面内メモリ。端末の写真・連絡先・メッセージの取得は未実装。既存の競合判定と実行制限を維持。実通信・CI・端末上の表示は未確認。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
@@ -245,6 +253,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 19。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 20。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
 過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02の署名CIは合格。Alpha 02のUIは17/18合格、実機受入は未確認。M3 Alpha 01の署名CI・UI検証は合格。M3 Alpha 02の署名CI・UI検証は合格、実通信・実機受入は未確認。M3 Alpha 03のCI・実機受入は未確認。main への統合は検証後に判断する。

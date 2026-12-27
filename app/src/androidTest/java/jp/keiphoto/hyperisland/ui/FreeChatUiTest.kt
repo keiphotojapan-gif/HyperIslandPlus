@@ -24,7 +24,7 @@ class FreeChatUiTest {
         compose.setContent {
             HyperTheme(true) {
                 Column(Modifier.fillMaxSize()) {
-                    FreeChatPage({}, { _, _ -> calls++; ChatAnswer("回答") })
+                    FreeChatPage({}, { _, _ -> calls++; ChatAnswer("回答") }, persistentKey = false)
                 }
             }
         }
@@ -49,7 +49,7 @@ class FreeChatUiTest {
                         requests += messages
                         if (requests.size == 1) ChatAnswer("こんにちは。")
                         else ChatAnswer("30分の操作を提案します。", "30分にして")
-                    })
+                    }, persistentKey = false)
                 }
             }
         }

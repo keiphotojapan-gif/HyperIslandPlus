@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
                                             start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") }, { openDetail("profiles") })
                                         "intelligence" -> IntelligencePage(state, idleSettings, availability,
-                                            initialDraft = assistantDraft, onOpenChat = { openDetail("chat") },
+                                            initialDraft = assistantDraft, onOpenChat = { startActivity(Intent(this@MainActivity, IntelligencePopupActivity::class.java)) },
                                             onDraftConsumed = { assistantDraft = "" }, onExecute = { executeAssistant(it) })
                                         "chat" -> FreeChatPage(onReview = { candidate ->
                                             assistantDraft = candidate
