@@ -1,4 +1,4 @@
-# Hyper Island+ · M2 Alpha 02 / Live Profiles
+# Hyper Island+ · M3 Alpha 01 / Hyper Intelligence
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -19,9 +19,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M1 Alpha 08 | iOS風2タブ・診断分離・公式色とOSS文字スタイル | 修正版CI・固定署名成功、実機未確認 |
 | M1 Alpha 09 | 階層型設定・独自スイッチ・円形戻るボタン・遷移 | CI・UIテスト9件合格、利用者画像で画面表示確認 |
 | M1 Alpha 10 | 整列・タイポグラフィ・設定アイコン・状態色の修正 | 署名CI成功、UI検証はKVM準備で中断 |
-| M2 Alpha 01 | Live Label：純正島への短文表示 | 実装、CI実行中・実機確認待ち |
-| M2 Alpha 02 | Live Profiles：表示設定を3件保存・呼び出し | 実装、CI・実機確認待ち |
-| M3 | Hyper Intelligence・音声AI・モーション | 計画 |
+| M2 Alpha 01 | Live Label：純正島への短文表示 | 固定署名CI成功、実機確認待ち |
+| M2 Alpha 02 | Live Profiles：表示設定を3件保存・呼び出し | 固定署名CI成功、UI 17/18合格、実機確認待ち |
+| M3 Alpha 01 | Hyper Intelligence：音声入力・端末内操作アシスタント | 実装、CI・実機確認待ち |
 | M4 | 対応する高度な端末統合 | 計画 |
 
 ## 02 / 取得・更新
@@ -42,7 +42,11 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 10 固定署名APK（Code 14）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52079850688/artifacts/17964022941)**。UI検証 run 52079850591 はKVM準備で停止し、テスト未実行。
 
-M2 Alpha 01（Code 15）の[署名CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083045114)と[UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083045130)は記録時点で進行中。M2 Alpha 02（Code 16）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の該当する成功済み固定署名成果物 hyper-island-plus-signed-update から取得する。
+**CI成功済み：[M2 Alpha 01 固定署名APK（Code 15）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083045114/artifacts/17964634233)**。
+
+**CI成功済み：[M2 Alpha 02 固定署名APK（Code 16）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520656/artifacts/17966210322)** — [署名CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520656)、[UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520675)。Android 35エミュレーターで18件実行、17件合格。失敗はSettingsNavigationUiTestの選択状態のアサーション。M3ではDataStore保存に加えComposeセマンティクスの反映を待つ検証へ修正した。原因が非同期反映だけかは再検証が必要。
+
+M3 Alpha 01（Code 17）の固定署名APKは [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の該当する成功ビルドの hyper-island-plus-signed-update を使用する。新しいCIは未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -141,6 +145,16 @@ Always-Onの停止中に、ホームまたは設定の「プロファイル」�
 
 JVMテスト4件（組み合わせの往復、破損データ、スロットキー、既存セッションポリシー）とAndroidテスト1件（保存・適用・上書き・削除・モード制限）を追加。既存の整列テストの行数も更新。UI検証ワークフローは次のpushで実行中の検証をキャンセルしない設定へ変更した。Alpha 01と02のCIおよび実機確認は記録時点では未完了。
 
+## M3 Alpha 01 / Hyper Intelligence
+
+![Hyper Intelligence / 操作フロー](docs/images/hyper-intelligence.svg)
+
+ホーム・Intelligence・設定の3タブ構成。独自の状態連動オーブ、文字入力、音声入力を追加。音声はAndroidの [RecognizerIntent](https://developer.android.com/reference/android/speech/RecognizerIntent) を利用し、説明を確認してから認識サービスを起動する。オフライン優先フラグはサービスに無視される場合があり、音声が外部に送信されないとは保証できない。認識アプリがない場合は文字入力へフォールバックする。録音・入力履歴の独自保存、常時待受、バックグラウンド録音、新規権限、独自外部APIは追加しない。
+
+初期版の解釈は生成AIではなく、対応する日本語を有限の型付きコマンドへ変換する端末内ルールベースエンジン。開始、停止、状態、ヘルプ、モード、10/30/60分、ひとこと、プロファイル1〜3に対応。引用符のない音声入力「ひとことを撮影中にして」にも対応。確認と実行を分離し、音声認識結果を自動実行しない。未対応命令は拒否する。音声起動時や入力上限超過時は古い入力と確認済みコマンドを破棄する。実行前に現在の状態を再確認し、開始・停止は既存ProbeRuntime、設定変更は既存DataStoreに委譲。既存競合判定・権限・通知・期限・復帰・署名を維持。実行受付は実際の純正描画成功を意味しない。
+
+追加JVMテスト7件、Android UIテスト4件。確認前の実行防止、開始不可、編集・取消、Intelligenceタブからの復帰、音声向け構文を検証する。M2の失敗した選択アサーションは削除せず、セマンティクス反映待機を追加した。CIと実機は未確認。生成AI、音声読み上げ、ウェイクワード、純正アイランド上のAI専用表現は未実装。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
@@ -209,6 +223,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 16。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 17。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02のCI・実機受入は未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02の署名CIは合格。Alpha 02のUIは17/18合格、実機受入は未確認。M3 Alpha 01のCI・実機受入も未確認。main への統合は検証後に判断する。

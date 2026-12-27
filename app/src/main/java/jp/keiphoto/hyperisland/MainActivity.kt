@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.liquiddroid.portable.rememberRuneBackdrop
 import dev.liquiddroid.portable.runeSource
+import jp.keiphoto.hyperisland.core.AssistantAvailability
+import jp.keiphoto.hyperisland.core.AssistantCommand
 import jp.keiphoto.hyperisland.core.Decision
 import jp.keiphoto.hyperisland.core.DisplayMode
 import jp.keiphoto.hyperisland.core.DisplayOptions
@@ -106,20 +108,41 @@ class MainActivity : ComponentActivity() {
                 val start = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }
                 val stop = { ProbeRuntime.stop(this@MainActivity) }
                 val refresh = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }
-                val navigateBack = { page = if (page == "settings") "home" else parent }
+                val availability = AssistantAvailability(selectedMode, editable, canStart, canStop && !saving, profiles.keys)
+                fun executeAssistant(command: AssistantCommand): Boolean {
+                    // Re-read the runtime guard at confirmation time. Runtime itself still rechecks Focus permission.
+                    val now = ProbeRuntime.state.value
+                    val latest = AssistantAvailability(selectedMode,
+                        !now.running && !now.refreshPending && !saving,
+                        now.decision == Decision.READY && !now.running && !now.refreshPending && !saving,
+                        (now.running || now.refreshPending) && !saving, profiles.keys)
+                    if (!latest.allows(command)) return false
+                    when (command) {
+                        AssistantCommand.Start -> start()
+                        AssistantCommand.Stop -> stop()
+                        AssistantCommand.Status, AssistantCommand.Help -> return false
+                        is AssistantCommand.Mode -> save { store.saveMode(command.mode) }
+                        is AssistantCommand.Duration -> save { store.saveIdleDuration(command.duration) }
+                        is AssistantCommand.Label -> save { store.saveIdleLabel(command.label) }
+                        is AssistantCommand.Profile -> save { store.applyProfile(command.slot) }
+                    }
+                    return true
+                }
+                val roots = setOf("home", "intelligence", "settings")
+                val navigateBack = { page = if (page in roots) "home" else parent }
                 BackHandler(page != "home") { navigateBack() }
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
                     BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
                         val floating = maxHeight >= 320.dp && maxWidth >= 280.dp && density.fontScale <= 1.5f
-                        val tabsVisible = page == "home" || page == "settings"
+                        val tabsVisible = page in roots
                         val showFloating = floating && tabsVisible
                         val lens = glass && Build.VERSION.SDK_INT >= 31 && (showFloating || !tabsVisible)
                         val source = if (lens) Modifier.runeSource(backdrop) else Modifier
                         Box(Modifier.fillMaxSize().then(source).background(MaterialTheme.colorScheme.background)) {
                             AnimatedContent(targetState = page, modifier = Modifier.fillMaxSize(),
                                 transitionSpec = {
-                                    val fromRoot = initialState == "home" || initialState == "settings"
-                                    val toRoot = targetState == "home" || targetState == "settings"
+                                    val fromRoot = initialState in roots
+                                    val toRoot = targetState in roots
                                     when {
                                         fromRoot && !toRoot -> (slideInHorizontally(tween(250)) { it } + fadeIn(tween(180)))
                                             .togetherWith(slideOutHorizontally(tween(250)) { -it / 4 } + fadeOut(tween(180)))
@@ -129,7 +152,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }, label = "iosNavigation") { destination ->
                               pageState.SaveableStateProvider(destination) {
-                                val rootPage = destination == "home" || destination == "settings"
+                                val rootPage = destination in roots
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                                     .padding(horizontal = 16.dp)
                                     .padding(top = if (rootPage) 14.dp else headerHeight + 12.dp,
@@ -141,6 +164,7 @@ class MainActivity : ComponentActivity() {
                                     when (destination) {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
                                             start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") }, { openDetail("profiles") })
+                                        "intelligence" -> IntelligencePage(state, idleSettings, availability, { executeAssistant(it) })
                                         "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
                                         "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
                                             destination, selectedMode, idleSettings, glass, editable, !saving,

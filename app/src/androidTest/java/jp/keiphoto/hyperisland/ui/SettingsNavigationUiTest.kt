@@ -48,16 +48,36 @@ class SettingsNavigationUiTest {
         clickText("表示モード")
         clickText("Always-On")
         compose.waitUntil(10_000) { runBlocking { store.displayMode.first() == DisplayMode.ALWAYS_ON } }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Always-On") and isSelected()).fetchSemanticsNodes().size == 1
+        }
         compose.onNodeWithText("Always-On").assertIsSelected()
         back()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("tab_home") and isSelected()).fetchSemanticsNodes().size == 1
+        }
         compose.onNodeWithTag("tab_home").assertIsSelected()
         clickText("表示時間")
         clickText("30分")
         compose.waitUntil(10_000) { runBlocking { store.idleSettings.first().duration == IdleDuration.THIRTY } }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("30分") and isSelected()).fetchSemanticsNodes().size == 1
+        }
         compose.onNodeWithText("30分").assertIsSelected()
         back()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("tab_home") and isSelected()).fetchSemanticsNodes().size == 1
+        }
         compose.onNodeWithTag("tab_home").assertIsSelected()
         compose.onNodeWithText("30分").assertIsDisplayed()
+    }
+
+    @Test fun intelligenceTabAndBackReturnToHomeWithoutRunningCommand() {
+        compose.onNodeWithTag("tab_intelligence").performClick()
+        compose.onNodeWithTag("tab_intelligence").assertIsSelected()
+        compose.onNodeWithText("Hyper Intelligence").assertIsDisplayed()
+        compose.onNodeWithTag("tab_home").performClick()
+        compose.onNodeWithTag("tab_home").assertIsSelected()
     }
 
     @Test fun appearanceTogglePersistsAcrossActivityRecreationAndReturnsToSettings() {

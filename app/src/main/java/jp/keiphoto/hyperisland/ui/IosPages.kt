@@ -62,15 +62,18 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
     val shell = if (backdrop != null) Modifier.runeGlass(backdrop, RoundedCornerShape(36.dp), c.surface.copy(alpha = .76f), c.surface, 5.dp)
         else Modifier.clip(RoundedCornerShape(36.dp)).background(c.surface)
     BoxWithConstraints(modifier.then(shell).padding(5.dp)) {
-        val segmentWidth = ((maxWidth - 4.dp) / 2).coerceAtLeast(0.dp)
-        val selectionX by animateDpAsState(if (page == "settings") segmentWidth + 4.dp else 0.dp,
+        val segmentWidth = ((maxWidth - 8.dp) / 3).coerceAtLeast(0.dp)
+        val selectedIndex = when (page) { "intelligence" -> 1; "settings" -> 2; else -> 0 }
+        val selectionX by animateDpAsState((segmentWidth + 4.dp) * selectedIndex,
             spring(dampingRatio = .85f, stiffness = 420f), label = "tabSelection")
         Box(Modifier.matchParentSize()) {
             Box(Modifier.offset(x = selectionX).width(segmentWidth).fillMaxHeight()
                 .clip(CircleShape).background(c.surfaceVariant))
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(Triple("home", "ホーム", R.drawable.ic_ui_house), Triple("settings", "設定", R.drawable.ic_ui_settings)).forEach { (key, title, icon) ->
+            listOf(Triple("home", "ホーム", R.drawable.ic_ui_house),
+                Triple("intelligence", "AI操作", R.drawable.ic_idle_spark),
+                Triple("settings", "設定", R.drawable.ic_ui_settings)).forEach { (key, title, icon) ->
                 val chosen = page == key
                 val tint = if (chosen) c.primary else c.onSurfaceVariant
                 val interaction = remember { MutableInteractionSource() }
