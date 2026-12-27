@@ -3,7 +3,7 @@ package jp.keiphoto.hyperisland.core
 /** Coarse diagnostic categories only: no package names, titles, or playback metadata. */
 enum class ConflictReason {
     CLEAR, AUDIO_ACTIVE, CALL_OR_AUDIO_MODE, MEDIA_NOTIFICATION, MEDIA_SESSION,
-    NATIVE_FOCUS, SYSTEM_EVENT, OBSERVATION_UNAVAILABLE, SETTLING
+    NATIVE_FOCUS, SYSTEM_EVENT, OBSERVATION_UNAVAILABLE, SETTLING, MEDIA_IDLE
 }
 data class ConflictReport(val conflict: Conflict, val reason: ConflictReason) {
     companion object {
@@ -32,16 +32,34 @@ class NativeConflictGuard {
     }
 }
 
-/** A media notification or a retained paused session can still occupy the native island.
- *  Do not claim this means audio is playing; reserve it conservatively.
+/** Retained media cards alone are not proof of an occupied native island.
+ *  Reserve active playback and wait briefly after an inactive/retained signal.
+ *  Explicit native Focus notifications are evaluated separately by the platform.
  */
-enum class MediaEvidence { ACTIVE_OR_RETAINED, NO_SIGNAL, UNKNOWN }
-object MediaReservationPolicy {
-    fun evaluate(audioActive: Boolean, mediaNotification: Boolean, sessions: List<MediaEvidence>): ConflictReport = when {
-        audioActive -> ConflictReport.reserved(ConflictReason.AUDIO_ACTIVE)
-        mediaNotification -> ConflictReport.reserved(ConflictReason.MEDIA_NOTIFICATION)
-        sessions.any { it == MediaEvidence.ACTIVE_OR_RETAINED } -> ConflictReport.reserved(ConflictReason.MEDIA_SESSION)
-        sessions.any { it == MediaEvidence.UNKNOWN } -> ConflictReport.unknown()
-        else -> ConflictReport.clear()
+enum class MediaEvidence { ACTIVE, INACTIVE, NO_SIGNAL, UNKNOWN }
+class MediaReservationPolicy {
+    companion object { const val RETAINED_GRACE_MS = 3000L }
+    private var retainedSinceMs: Long? = null
+
+    fun reset() { retainedSinceMs = null }
+
+    fun evaluate(audioActive: Boolean, mediaNotification: Boolean, sessions: List<MediaEvidence>, nowMs: Long): ConflictReport {
+        if (audioActive || sessions.any { it == MediaEvidence.ACTIVE }) {
+            reset()
+            return ConflictReport.reserved(if (audioActive) ConflictReason.AUDIO_ACTIVE else ConflictReason.MEDIA_SESSION)
+        }
+        if (sessions.any { it == MediaEvidence.UNKNOWN }) {
+            reset()
+            return ConflictReport.unknown()
+        }
+        if (!mediaNotification && sessions.none { it == MediaEvidence.INACTIVE }) {
+            reset()
+            return ConflictReport.clear()
+        }
+        val previous = retainedSinceMs
+        if (previous == null || nowMs < previous) retainedSinceMs = nowMs
+        return if (nowMs - requireNotNull(retainedSinceMs) < RETAINED_GRACE_MS)
+            ConflictReport.reserved(ConflictReason.MEDIA_NOTIFICATION)
+        else ConflictReport(Conflict.CLEAR, ConflictReason.MEDIA_IDLE)
     }
 }

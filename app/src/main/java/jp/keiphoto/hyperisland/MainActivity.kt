@@ -80,7 +80,8 @@ class MainActivity : ComponentActivity() {
                             Detail("アプリ通知", when(state.capability?.notifications) { true -> "有効"; false -> "無効"; null -> "未確認" })
                             Detail("通知アクセス", if (state.connected) "接続済み" else "未接続")
                             Detail("競合候補", when(state.conflict) { Conflict.CLEAR -> "観測範囲でなし"; Conflict.RESERVED -> "あり（純正優先）"; Conflict.UNKNOWN -> "不明" })
-                            Detail("判定理由", when(state.conflictReason) { ConflictReason.CLEAR -> "観測信号なし"; ConflictReason.AUDIO_ACTIVE -> "音声再生中"; ConflictReason.CALL_OR_AUDIO_MODE -> "通話・音声モード"; ConflictReason.MEDIA_NOTIFICATION -> "メディアカード残存"; ConflictReason.MEDIA_SESSION -> "メディアセッション残存"; ConflictReason.NATIVE_FOCUS -> "他のFocus通知"; ConflictReason.SYSTEM_EVENT -> "システムイベント"; ConflictReason.SETTLING -> "安定確認中（2秒）"; ConflictReason.OBSERVATION_UNAVAILABLE -> "観測不可" })
+                            Detail("判定理由", when(state.conflictReason) { ConflictReason.CLEAR -> "観測信号なし"; ConflictReason.AUDIO_ACTIVE -> "音声再生中"; ConflictReason.CALL_OR_AUDIO_MODE -> "通話・音声モード"; ConflictReason.MEDIA_NOTIFICATION -> "停止後・残存カードの確認中"; ConflictReason.MEDIA_SESSION -> "メディア再生動作中"; ConflictReason.MEDIA_IDLE -> "残存カードのみ（再生なし）"; ConflictReason.NATIVE_FOCUS -> "他のFocus通知"; ConflictReason.SYSTEM_EVENT -> "システムイベント"; ConflictReason.SETTLING -> "安定確認中（2秒）"; ConflictReason.OBSERVATION_UNAVAILABLE -> "観測不可" })
+                            if (state.conflictReason == ConflictReason.MEDIA_NOTIFICATION || state.conflictReason == ConflictReason.SETTLING) Text("音楽の停止・残存通知を確認中です。状態が安定すると自動的に再判定します。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Text("通知の本文・送信者・楽曲名などは保存しません。純正アイランドの実描画を直接検出する機能ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedButton(onClick = { if (Build.VERSION.SDK_INT >= 33 && state.capability?.notifications != true) requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("アプリ通知の設定") }
                             OutlinedButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("通知アクセスを設定") }
@@ -108,7 +109,7 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = { scope.launch { runCatching { store.clear() }.onFailure { error = "消去できませんでした" } } }) { Text("観測結果を消去") }
                         }
                         Text("M1：Standard / Always-On、復帰制御はM0実機合格後に実装。AI・オーバーレイ・特権化はこの版に含みません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.0.2-m0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.0.3-m0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

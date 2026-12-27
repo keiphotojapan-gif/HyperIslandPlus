@@ -26,6 +26,7 @@ import jp.keiphoto.hyperisland.island.ProbeRuntime
 class IslandListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
     private val guard = NativeConflictGuard()
+    private val mediaPolicy = MediaReservationPolicy()
     private var connected = false
     private var registered = false
     private var sessionsRegistered = false
@@ -59,6 +60,7 @@ class IslandListener : NotificationListenerService() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action in setOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED)) {
                 guard.reset()
+                mediaPolicy.reset()
                 ProbeRuntime.stopForSystemEvent(this@IslandListener, intent.action.orEmpty())
             } else ProbeRuntime.signal(this@IslandListener)
         }
@@ -67,6 +69,7 @@ class IslandListener : NotificationListenerService() {
         super.onListenerConnected()
         connected = true
         guard.reset()
+        mediaPolicy.reset()
         if (!registered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
@@ -98,6 +101,7 @@ class IslandListener : NotificationListenerService() {
     private fun disconnectObservers() {
         connected = false
         guard.reset()
+        mediaPolicy.reset()
         main.removeCallbacks(settleCheck)
         if (registered) { runCatching { unregisterReceiver(powerEvents) }; registered = false }
         if (sessionsRegistered) { runCatching { manager.removeOnActiveSessionsChangedListener(sessionsChanged) }; sessionsRegistered = false }
@@ -125,10 +129,10 @@ class IslandListener : NotificationListenerService() {
         if (sbn.packageName == packageName && sbn.id == FocusNotificationEngine.ID) ProbeRuntime.ownRemoved(this)
         else if (sbn.packageName != packageName) ProbeRuntime.signal(this)
     }
-    private fun rawObservation(): ConflictReport = runCatching {
+    private fun rawObservation(nowMs: Long): ConflictReport = runCatching {
         if (!connected) return@runCatching ConflictReport.unknown()
         if (audio.mode != AudioManager.MODE_NORMAL) return@runCatching ConflictReport.reserved(ConflictReason.CALL_OR_AUDIO_MODE)
-        if (audio.isMusicActive) return@runCatching ConflictReport.reserved(ConflictReason.AUDIO_ACTIVE)
+        if (audio.isMusicActive) return@runCatching mediaPolicy.evaluate(true, false, emptyList(), nowMs)
         val notifications = activeNotifications ?: return@runCatching ConflictReport.unknown()
         var mediaNotification = false
         for (sbn in notifications) {
@@ -144,24 +148,31 @@ class IslandListener : NotificationListenerService() {
             if (n.category == Notification.CATEGORY_TRANSPORT || e?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true ||
                 e?.getString(Notification.EXTRA_TEMPLATE)?.contains("MediaStyle", ignoreCase = true) == true) mediaNotification = true
         }
-        if (mediaNotification) return@runCatching MediaReservationPolicy.evaluate(false, true, emptyList())
         val sessions = manager.getActiveSessions(component)
         updateControllers(sessions)
         val evidence = sessions.filter { it.packageName != packageName }.map {
             when (it.playbackState?.state) {
                 PlaybackState.STATE_NONE -> MediaEvidence.NO_SIGNAL
-                null, PlaybackState.STATE_ERROR -> MediaEvidence.UNKNOWN
-                else -> MediaEvidence.ACTIVE_OR_RETAINED // paused/stopped can still have a visible card
+                PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED -> MediaEvidence.INACTIVE
+                PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
+                PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+                PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_NEXT,
+                PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> MediaEvidence.ACTIVE
+                else -> MediaEvidence.UNKNOWN
             }
         }
-        MediaReservationPolicy.evaluate(false, false, evidence)
+        mediaPolicy.evaluate(false, mediaNotification, evidence, nowMs)
     }.getOrElse { ConflictReport.unknown() }
 
     fun observe(): ConflictReport {
-        val report = guard.evaluate(rawObservation(), SystemClock.elapsedRealtime())
-        // Recheck a stable-clear interval even if no other notification arrives.
-        if (report.reason == ConflictReason.SETTLING) {
-            if (!main.hasCallbacks(settleCheck)) main.postDelayed(settleCheck, NativeConflictGuard.SETTLE_MS)
+        val now = SystemClock.elapsedRealtime()
+        val raw = rawObservation(now)
+        if (raw.reason in setOf(ConflictReason.CALL_OR_AUDIO_MODE, ConflictReason.NATIVE_FOCUS,
+                ConflictReason.SYSTEM_EVENT, ConflictReason.OBSERVATION_UNAVAILABLE)) mediaPolicy.reset()
+        val report = guard.evaluate(raw, now)
+        // Recheck retained-card grace and stable-clear intervals without requiring a new notification.
+        if (report.reason == ConflictReason.MEDIA_NOTIFICATION || report.reason == ConflictReason.SETTLING) {
+            if (!main.hasCallbacks(settleCheck)) main.postDelayed(settleCheck, 1000L)
         } else main.removeCallbacks(settleCheck)
         return report
     }
