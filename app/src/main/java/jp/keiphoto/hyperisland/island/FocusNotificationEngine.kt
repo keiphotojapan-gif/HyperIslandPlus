@@ -44,7 +44,7 @@ class FocusNotificationEngine(private val context: Context) {
         check(manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
         val extras = Bundle().apply {
             putString("miui.focus.param", payload(options, seconds))
-            putBundle("miui.focus.pics", Bundle().apply { putParcelable(PIC, Icon.createWithResource(context, R.drawable.ic_island)) })
+            putBundle("miui.focus.pics", Bundle().apply { putParcelable(PIC, Icon.createWithResource(context, options.icon.drawableId())) })
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_island)

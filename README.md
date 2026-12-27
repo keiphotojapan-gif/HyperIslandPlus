@@ -1,4 +1,4 @@
-# Hyper Island+ · M1 Alpha 04
+# Hyper Island+ · M1 Alpha 05
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -12,7 +12,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 |---|---|---|
 | M0 | 純正表示・権限・競合判定 | 初期版の実機表示成功 |
 | M1 Alpha 01〜03 | 表示モード・固定署名・更新 | CI合格・Alpha 03 実機5項目合格 |
-| M1 Alpha 04 | 10/30/60分の表示要求・任意の復帰制御 | ソース実装、CI・実機確認待ち |
+| M1 Alpha 04 | 10/30/60分の表示要求・任意の復帰制御 | CI・署名成功、実機確認待ち |
+| M1 Alpha 05 | 独自待機アイコンの選択・永続保存 | 実装、CI・実機確認待ち |
 | M2 | 独自拡張・アイコン・設定UI | 計画 |
 | M3 | Hyper Intelligence・音声AI・モーション | 計画 |
 | M4 | 対応する高度な端末統合 | 計画 |
@@ -21,7 +22,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **実機確認済みの基準版：[Alpha 03 固定署名APK（Version Code 7）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52065343186/artifacts/17958182680)**
 
-Alpha 04（Version Code 8）は [開発ブランチのActions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の該当する成功ビルドから `hyper-island-plus-signed-update` を取得し、ZIP内の `HyperIslandPlus.apk` を上書きインストールする。診断用 debug APK は通常の更新に使用しない。Alpha 04 の成果物はビルド完了後に確認する。
+**CI成功済み：[Alpha 04 固定署名APK（Version Code 8）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52067787080/artifacts/17959048312)** — [CI 52067787080](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52067787080)（aa0f3c0、2026-12-27 15:20 JST）。単体テスト・Lint・Debug/Releaseビルド・凍結コア・固定署名と証明書照合・成果物公開すべて成功。Alpha 04の実機での時間と復帰は未確認。
+
+Alpha 05（Version Code 9）は [開発ブランチのActions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功ビルドから `hyper-island-plus-signed-update` を取得する。ZIP内の `HyperIslandPlus.apk` を上書きする。診断用 debug APK は更新に使わない。Alpha 05のCIは未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -54,6 +57,12 @@ Alpha 04（Version Code 8）は [開発ブランチのActions](https://github.co
 
 **OSが実際に何分間描画するかは別の問題である。** 通知送信と実描画を同一視しない。上記は10〜60分の有限セッションであり、永久表示、期限到達後の自動再投稿、端末再起動後の自動開始ではない。
 
+### Alpha 05 / 独自待機アイコン
+
+![独自アイコン一覧と表示の設計](docs/images/idle-icons.svg)
+
+Always-On で Classic（実機成功済みの元画像）、Orbit、Pulse、Spark の4種類を選択できる。アプリ内のプレビューと実際の `miui.focus.pics` へ渡す画像は同一の Android drawable を参照する。新作3種類は背景透過の24dpベクター、白色の幾何学的デザイン。OSの縮小・配色・配置は制御できない。選択は既存 DataStore に保存し、古い設定や未知の値では Classic に戻る。実行中の変更は不可。同じセッションの復帰でも選んだ画像を保持する。Standard の画像・通知内容、通知ID、競合判定、復帰制御・期限処理、通知権限を変更しない。オーバーレイや新規権限は追加しない。
+
 ## 04 / 復帰制御と初期版の保護
 
 ![純正優先と復帰の状態遷移](docs/images/restore-flow.svg)
@@ -84,6 +93,7 @@ stateDiagram-v2
 4. 30分・60分を選び、ホーム画面・他アプリ・消灯時の実際の表示時間を測る。
 5. Always-On 10分・復帰ONで手動開始し、音楽再生→停止を試す。元の判定がREADYに戻る場合だけ復帰する。復帰待ちの画面、回数表示、純正の描画を確認する。
 6. 復帰待ち中の停止、権限喪失、消灯、期限切れ、通知消去後に再表示されないことを確認する。繰り返し競合時は3回で復帰上限になることを確認。
+7. Alpha 05 の署名版を上書きし、Always-On の4種の画像をそれぞれ手動開始で検証。Classic と Standard の表示、再起動後の選択保持、復帰後の画像の一致も確認する。
 
 [実機検証票](docs/DEVICE_ACCEPTANCE.md) · [技術参照](docs/REFERENCES.md)
 
@@ -96,6 +106,6 @@ bash scripts/verify-frozen-core.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 8。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 9。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04 のCI・実機受入は未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04 のCIは合格、実機受入は未確認。Alpha 05 のCI・実機受入も未確認。main への統合は検証後に判断する。

@@ -1,16 +1,21 @@
 package jp.keiphoto.hyperisland.core
 
 enum class IdleDuration(val seconds: Int) { TEN(600), THIRTY(1800), SIXTY(3600) }
-data class IdleSettings(val duration: IdleDuration = IdleDuration.TEN, val autoResume: Boolean = false)
-data class DisplayOptions(val mode: DisplayMode, val durationSeconds: Int, val autoResume: Boolean) {
+enum class IdleIcon { CLASSIC, ORBIT, PULSE, SPARK;
+    companion object {
+        fun fromPreference(value: String?): IdleIcon = entries.firstOrNull { it.name == value } ?: CLASSIC
+    }
+}
+data class IdleSettings(val duration: IdleDuration = IdleDuration.TEN, val autoResume: Boolean = false, val icon: IdleIcon = IdleIcon.CLASSIC)
+data class DisplayOptions(val mode: DisplayMode, val durationSeconds: Int, val autoResume: Boolean, val icon: IdleIcon = IdleIcon.CLASSIC) {
     init {
-        require(if (mode == DisplayMode.STANDARD) durationSeconds == ProbePolicy.DURATION_SECONDS && !autoResume
+        require(if (mode == DisplayMode.STANDARD) durationSeconds == ProbePolicy.DURATION_SECONDS && !autoResume && icon == IdleIcon.CLASSIC
             else IdleDuration.entries.any { it.seconds == durationSeconds })
     }
     companion object {
         fun from(mode: DisplayMode, idle: IdleSettings = IdleSettings()) =
             if (mode == DisplayMode.STANDARD) DisplayOptions(mode, ProbePolicy.DURATION_SECONDS, false)
-            else DisplayOptions(mode, idle.duration.seconds, idle.autoResume)
+            else DisplayOptions(mode, idle.duration.seconds, idle.autoResume, idle.icon)
     }
 }
 

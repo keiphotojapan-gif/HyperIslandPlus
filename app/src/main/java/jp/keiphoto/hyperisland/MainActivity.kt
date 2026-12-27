@@ -15,6 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,8 @@ import jp.keiphoto.hyperisland.core.DisplayMode
 import jp.keiphoto.hyperisland.core.DisplayOptions
 import jp.keiphoto.hyperisland.core.IdleDuration
 import jp.keiphoto.hyperisland.core.IdleSettings
+import jp.keiphoto.hyperisland.core.IdleIcon
+import jp.keiphoto.hyperisland.island.drawableId
 import jp.keiphoto.hyperisland.core.Decision
 import jp.keiphoto.hyperisland.core.FocusAccess
 import jp.keiphoto.hyperisland.island.ProbeRuntime
@@ -142,6 +146,32 @@ class MainActivity : ComponentActivity() {
                             }
                             if (selectedMode == DisplayMode.ALWAYS_ON) {
                                 val editable = !state.running && !state.refreshPending && !savingMode
+                                Text("待機アイコン", fontWeight = FontWeight.Medium)
+                                IdleIcon.entries.chunked(2).forEach { group ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        group.forEach { icon ->
+                                            val selected = idleSettings.icon == icon
+                                            OutlinedCard(onClick = {
+                                                savingMode = true
+                                                scope.launch {
+                                                    try { store.saveIdleIcon(icon) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
+                                                }
+                                            }, enabled = editable, modifier = Modifier.weight(1f),
+                                                border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                                                Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Surface(color = Color.Black, shape = RoundedCornerShape(18.dp)) {
+                                                        Box(Modifier.size(width = 76.dp, height = 36.dp), contentAlignment = Alignment.Center) {
+                                                            Image(painterResource(icon.drawableId()), contentDescription = null, modifier = Modifier.size(24.dp))
+                                                        }
+                                                    }
+                                                    Text(icon.label(), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                                    if (selected) Text("選択中", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("選択した画像を純正Focus通知に送信します。Standardは従来アイコン固定。実際の見え方はOSによって異なります。", style = MaterialTheme.typography.bodySmall)
                                 Text("表示要求時間", fontWeight = FontWeight.Medium)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     IdleDuration.entries.forEach { duration ->
@@ -203,8 +233,8 @@ class MainActivity : ComponentActivity() {
                             }
                             Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("M1 開発版：表示時間・任意の復帰制御を検証。永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha04", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("M1 開発版：待機アイコン・表示時間・任意の復帰制御を検証。永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha05", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

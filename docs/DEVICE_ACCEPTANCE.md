@@ -98,3 +98,9 @@ Alpha 03 increments the versionCode to 7 and updates the version label only; no 
 | M1-19 | Setting persistence and no auto start on app/process restart |
 
 CI and physical-device verification for Alpha 04 are pending.
+
+## Alpha 04 CI and Alpha 05 icon experiment
+
+- [Run 52067787080](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52067787080) (aa0f3c0), completed 15:20 JST on 2026-12-27: all frozen-core, unit, lint, APK, signature pin and signed artifact checks passed. Version code 8, artifact 17959048312. Device timing and recovery remain pending.
+- Alpha 05 (code 9) adds three original 24dp vector icons and the unchanged Classic resource for Always-On only. Preview and native picture use the same drawable. The selected icon is saved and captured in the session options. Standard always uses the previous Classic resource. The runtime, decision evaluator, listener, permission reader, arbitration, recovery transitions, notification identifiers and JSON payload are unchanged. Five added tests cover fallback, round-trip, Standard isolation and restoration retaining the selected icon.
+- Device checks pending: Alpha 05 in-place update, each of four icons actually rendered by HyperOS, Classic/Standard regression, saved selection, restored image, all Alpha 04 duration/recovery tests. No permanent display or new permission in this release.
