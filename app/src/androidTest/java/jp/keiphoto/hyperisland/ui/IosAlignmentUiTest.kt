@@ -35,7 +35,7 @@ class IosAlignmentUiTest {
                 }
             }
         }
-        assertSharedRightEdge(rights("ios_row_accessory"), 8)
+        assertSharedRightEdge(rights("ios_row_accessory"), 9)
         assertSharedRightEdge(rights("ios_row_value"), 6)
     }
 

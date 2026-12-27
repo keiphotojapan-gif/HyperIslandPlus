@@ -43,6 +43,7 @@ import jp.keiphoto.hyperisland.core.FocusAccess
 import jp.keiphoto.hyperisland.core.IdleDuration
 import jp.keiphoto.hyperisland.core.IdleIcon
 import jp.keiphoto.hyperisland.core.IdleSettings
+import jp.keiphoto.hyperisland.core.ProfileSlot
 import jp.keiphoto.hyperisland.island.ProbeRuntime
 import jp.keiphoto.hyperisland.island.drawableId
 import jp.keiphoto.hyperisland.island.label
@@ -180,7 +181,7 @@ private fun timeLabel(seconds: Int) = "%d:%02d".format(java.util.Locale.ROOT, se
 
 @Composable
 fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings, canStart: Boolean, canStop: Boolean,
-             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, durationSettings: () -> Unit, diagnostics: () -> Unit, labelSettings: () -> Unit) {
+             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, durationSettings: () -> Unit, diagnostics: () -> Unit, labelSettings: () -> Unit, profileSettings: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val widthFraction by animateFloatAsState(if (state.running && !state.waitingForRestore) .68f else .48f,
         spring(dampingRatio = .85f, stiffness = 300f), label = "preview")
@@ -237,6 +238,8 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
             Separator(withIcon = true)
             Item("ひとこと", idle.label.ifEmpty { "未設定" }, icon = R.drawable.ic_ui_message_square,
                 action = labelSettings, iconColor = IosPalette.teal(dark))
+            Separator(withIcon = true)
+            Item("プロファイル", icon = R.drawable.ic_ui_shapes, action = profileSettings, iconColor = IosPalette.indigo(dark))
         }
     }
     if (state.decision != Decision.READY && !state.running && !state.refreshPending) {
@@ -265,6 +268,8 @@ fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean,
             Separator(withIcon = true)
             Item("自動復帰", if (idle.autoResume) "オン" else "オフ", icon = R.drawable.ic_ui_refresh_cw,
                 action = { open("recovery") }, iconColor = IosPalette.green(dark))
+            Separator(withIcon = true)
+            Item("プロファイル", icon = R.drawable.ic_ui_shapes, action = { open("profiles") }, iconColor = IosPalette.indigo(dark))
         }
     }
     Group {
@@ -275,6 +280,66 @@ fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean,
         Item("通知・診断", icon = R.drawable.ic_ui_bell, action = { open("diagnostics") }, iconColor = IosPalette.red(dark))
         Separator(withIcon = true)
         Item("このアプリについて", icon = R.drawable.ic_ui_info, action = { open("about") }, iconColor = IosPalette.blue(dark))
+    }
+}
+
+/** Selecting a saved profile only changes local preferences; publication stays on Home. */
+@Composable
+fun LiveProfilesPage(
+    current: IdleSettings, profiles: Map<ProfileSlot, IdleSettings>, editable: Boolean,
+    onSave: (ProfileSlot, Boolean) -> Unit, onApply: (ProfileSlot) -> Unit, onDelete: (ProfileSlot) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    var pending by remember { mutableStateOf<Pair<ProfileSlot, Boolean>?>(null) }
+    Group("現在の設定") {
+        Item(current.label.ifEmpty { "待機" }, "${current.duration.seconds / 60}分",
+            icon = current.icon.drawableId(), iconColor = Color.Black)
+        Separator(withIcon = true)
+        Item("自動復帰", if (current.autoResume) "オン" else "オフ")
+    }
+    ProfileSlot.entries.forEach { slot ->
+        val profile = profiles[slot]
+        Group("プロファイル ${slot.number}") {
+            if (profile == null) {
+                Item("現在の設定を保存", icon = R.drawable.ic_ui_shapes,
+                    enabled = editable, action = { onSave(slot, false) },
+                    iconColor = IosPalette.indigo(dark))
+            } else {
+                Item(profile.label.ifEmpty { "待機" }, "${profile.duration.seconds / 60}分",
+                    icon = profile.icon.drawableId(), iconColor = Color.Black)
+                Separator(withIcon = true)
+                Item("自動復帰", if (profile.autoResume) "オン" else "オフ")
+                Separator()
+                Item(if (profile == current) "適用済み" else "適用", enabled = editable && profile != current,
+                    action = { onApply(slot) })
+                Separator()
+                Item("現在の設定で上書き", enabled = editable && profile != current,
+                    action = { pending = slot to false })
+                Separator()
+                Item("削除", enabled = editable, action = { pending = slot to true })
+            }
+        }
+    }
+    Footnote(if (editable) "保存・適用だけではアイランドは起動しません。ホームの開始から表示します。"
+        else "Always-Onの停止中にプロファイルを変更できます。")
+    val confirmation = pending
+    if (confirmation != null) {
+        val (slot, deleting) = confirmation
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(if (deleting) "プロファイルを削除しますか？" else "プロファイルを上書きしますか？") },
+            text = { Text("プロファイル ${slot.number} の保存内容だけが変更されます。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    if (editable) { if (deleting) onDelete(slot) else onSave(slot, true) }
+                }, enabled = editable) {
+                    Text(if (deleting) "削除" else "上書き", color = if (deleting) c.error else c.primary)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("キャンセル") } }
+        )
     }
 }
 

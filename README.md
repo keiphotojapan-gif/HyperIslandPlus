@@ -1,4 +1,4 @@
-# Hyper Island+ · M2 Alpha 01 / Live Label
+# Hyper Island+ · M2 Alpha 02 / Live Profiles
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -19,7 +19,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M1 Alpha 08 | iOS風2タブ・診断分離・公式色とOSS文字スタイル | 修正版CI・固定署名成功、実機未確認 |
 | M1 Alpha 09 | 階層型設定・独自スイッチ・円形戻るボタン・遷移 | CI・UIテスト9件合格、利用者画像で画面表示確認 |
 | M1 Alpha 10 | 整列・タイポグラフィ・設定アイコン・状態色の修正 | 署名CI成功、UI検証はKVM準備で中断 |
-| M2 Alpha 01 | Live Label：純正島への短文表示 | 実装、CI・実機確認待ち |
+| M2 Alpha 01 | Live Label：純正島への短文表示 | 実装、CI実行中・実機確認待ち |
+| M2 Alpha 02 | Live Profiles：表示設定を3件保存・呼び出し | 実装、CI・実機確認待ち |
 | M3 | Hyper Intelligence・音声AI・モーション | 計画 |
 | M4 | 対応する高度な端末統合 | 計画 |
 
@@ -41,7 +42,7 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 10 固定署名APK（Code 14）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52079850688/artifacts/17964022941)**。UI検証 run 52079850591 はKVM準備で停止し、テスト未実行。
 
-M2 Alpha 01（Code 15）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の成功済み固定署名成果物から取得する。CI未確認。
+M2 Alpha 01（Code 15）の[署名CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083045114)と[UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083045130)は記録時点で進行中。M2 Alpha 02（Code 16）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の該当する成功済み固定署名成果物 hyper-island-plus-signed-update から取得する。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -132,6 +133,14 @@ Always-Onで短いメッセージを設定し、次回の手動開始時に純�
 
 StandardのTEST、競合判定、通知監視、復帰回数・期限、通知ID、署名、権限処理は維持。既存DisplayRunの状態遷移とProbeRuntimeは変更しない。表示オプションと通知の文字列のみ拡張。新規テストはJVM 7件、入力UI 3件、通知JSON 2件。エミュレーターのKVM準備に待機・アクセス確認とソフトウェアCPUエミュレーションへのフォールバックを追加。テスト結果は未確認。
 
+## M2 Alpha 02 / Live Profiles
+
+![Live Profiles / 設計図](docs/images/live-profiles.svg)
+
+Always-Onの停止中に、ホームまたは設定の「プロファイル」から現在のひとこと・表示時間・アイコン・自動復帰を3つのスロットへ保存できる。保存済み設定を適用しても通知の送信は行わず、従来の開始ボタンを押した場合だけ既存のProbeRuntimeで表示を要求する。上書き・削除は確認ダイアログを経由する。適用はDataStoreの単一トランザクションで4項目をまとめて更新する。Standardでは非表示とし、保存層もStandardでの変更を拒否する。保存内容は端末内のみ、不正・未知のプロファイル形式は読み込まない。既存の設定値、通知、表示期限、競合判定、復帰処理、権限、署名は保持する。
+
+JVMテスト4件（組み合わせの往復、破損データ、スロットキー、既存セッションポリシー）とAndroidテスト1件（保存・適用・上書き・削除・モード制限）を追加。既存の整列テストの行数も更新。UI検証ワークフローは次のpushで実行中の検証をキャンセルしない設定へ変更した。Alpha 01と02のCIおよび実機確認は記録時点では未完了。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
@@ -200,6 +209,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 15。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 16。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10のCI・実機受入は未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02のCI・実機受入は未確認。main への統合は検証後に判断する。

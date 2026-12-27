@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
                 val selectedMode by store.displayMode.collectAsState(initial = DisplayMode.STANDARD)
                 val idleSettings by store.idleSettings.collectAsState(initial = IdleSettings())
                 val glass by store.liquidGlass.collectAsState(initial = false)
+                val profiles by store.profiles.collectAsState(initial = emptyMap())
                 var page by rememberSaveable { mutableStateOf("home") }
                 var parent by rememberSaveable { mutableStateOf("settings") }
                 val pageState = rememberSaveableStateHolder()
@@ -139,7 +140,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     when (destination) {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
-                                            start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") })
+                                            start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") }, { openDetail("profiles") })
                                         "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
                                         "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
                                             destination, selectedMode, idleSettings, glass, editable, !saving,
@@ -151,6 +152,12 @@ class MainActivity : ComponentActivity() {
                                         "label" -> LiveLabelPage(idleSettings.label, editable && selectedMode == DisplayMode.ALWAYS_ON) { label ->
                                             save { store.saveIdleLabel(label) }
                                         }
+                                        "profiles" -> LiveProfilesPage(
+                                            idleSettings, profiles, editable && selectedMode == DisplayMode.ALWAYS_ON,
+                                            onSave = { slot, overwrite -> save { store.saveProfile(slot, overwrite) } },
+                                            onApply = { slot -> save { store.applyProfile(slot) } },
+                                            onDelete = { slot -> save { store.deleteProfile(slot) } }
+                                        )
                                         "diagnostics" -> DiagnosticsPage(
                                             state = state, listenerGranted = listenerGranted,
                                             observation = observation, identity = identity, packageName = packageName,
@@ -178,6 +185,7 @@ class MainActivity : ComponentActivity() {
                                 "duration" -> "表示時間"
                                 "icons" -> "アイコン"
                                 "label" -> "Live Label"
+                                "profiles" -> "プロファイル"
                                 "recovery" -> "自動復帰"
                                 "appearance" -> "外観"
                                 "diagnostics" -> "通知・診断"

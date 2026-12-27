@@ -13,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   group: ui-verification-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   compose-ui:
     runs-on: ubuntu-24.04

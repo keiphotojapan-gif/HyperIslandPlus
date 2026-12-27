@@ -144,3 +144,9 @@ Alpha 10 (code 14) adds a fixed trailing accessory slot, fully allocated right-a
 ## M2 Alpha 01 / Live Label
 
 Alpha 10 signed build succeeded (52079850688, artifact 17964022941). UI workflow 52079850591 failed before tests at KVM setup. M2 extends saved idle options with an optional normalized label and notification text fields only; no change to ProbeRuntime, original arbitration, or DisplayRun lifecycle. Manual start only, blank defaults to legacy title, Standard ignores label. Added 7 JVM and 5 instrumentation tests. KVM setup now waits for udev and attempts software CPU emulation if unavailable. Pending CI, in-place update, real native label rendering, empty-label regression, restoration, and UI tests.
+
+## M2 Alpha 02 / Live Profiles
+
+- Alpha 01 signed build 52083045114 and emulator run 52083045130 were in progress at the time of this entry; frozen source checks and emulator acceleration setup succeeded. No result or artifact claimed.
+- Code 16 adds three local profile slots with explicit save/apply and confirmed overwrite/delete. A versioned codec validates label, enums and restore flag. Each apply is a single DataStore edit, only in Always-On; no automatic post or change to session lifecycle, notification payload, signing or permissions. Existing mode, label, duration, icon and restore keys are reused. UI is editable only while stopped and not saving/refreshing.
+- Four JVM tests and one Android storage test added. The alignment test count is adjusted for the extra Settings row. UI workflow cancellation of in-progress jobs disabled. Pending: signed build, emulator tests, real-device update; save two distinct profiles, switch between them, verify all four settings and restart persistence, confirm overwrite/delete and no notification on apply; manually start and verify native rendering and conflict behavior. Device rendering is not inferred from app preview.
