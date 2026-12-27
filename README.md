@@ -1,4 +1,4 @@
-# Hyper Island+ · M3 Alpha 01 / Hyper Intelligence
+# Hyper Island+ · M3 Alpha 02 / Free Generative AI
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -21,7 +21,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M1 Alpha 10 | 整列・タイポグラフィ・設定アイコン・状態色の修正 | 署名CI成功、UI検証はKVM準備で中断 |
 | M2 Alpha 01 | Live Label：純正島への短文表示 | 固定署名CI成功、実機確認待ち |
 | M2 Alpha 02 | Live Profiles：表示設定を3件保存・呼び出し | 固定署名CI成功、UI 17/18合格、実機確認待ち |
-| M3 Alpha 01 | Hyper Intelligence：音声入力・端末内操作アシスタント | 実装、CI・実機確認待ち |
+| M3 Alpha 01 | Hyper Intelligence：音声入力・端末内操作アシスタント | 署名CI・UI検証合格、実機確認待ち |
+| M3 Alpha 02 | OpenRouter無料モデルによる生成AIチャット | 実装、CI・実通信未確認 |
 | M4 | 対応する高度な端末統合 | 計画 |
 
 ## 02 / 取得・更新
@@ -46,7 +47,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[M2 Alpha 02 固定署名APK（Code 16）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520656/artifacts/17966210322)** — [署名CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520656)、[UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52083520675)。Android 35エミュレーターで18件実行、17件合格。失敗はSettingsNavigationUiTestの選択状態のアサーション。M3ではDataStore保存に加えComposeセマンティクスの反映を待つ検証へ修正した。原因が非同期反映だけかは再検証が必要。
 
-M3 Alpha 01（Code 17）の固定署名APKは [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の該当する成功ビルドの hyper-island-plus-signed-update を使用する。新しいCIは未確認。
+**CI成功済み：[M3 Alpha 01 固定署名APK（Code 17）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52085436837/artifacts/17966024019)** — [署名CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52085436837)・[UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52085436885) ともに合格。M2で失敗していた選択状態のテストも合格。実機未確認。
+
+M3 Alpha 02（Code 18）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の該当する成功ビルドから固定署名成果物を取得する。CI未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -155,6 +158,18 @@ JVMテスト4件（組み合わせの往復、破損データ、スロットキ�
 
 追加JVMテスト7件、Android UIテスト4件。確認前の実行防止、開始不可、編集・取消、Intelligenceタブからの復帰、音声向け構文を検証する。M2の失敗した選択アサーションは削除せず、セマンティクス反映待機を追加した。CIと実機は未確認。生成AI、音声読み上げ、ウェイクワード、純正アイランド上のAI専用表現は未実装。
 
+## M3 Alpha 02 / 無料生成AI
+
+![無料生成AIの接続と確認フロー](docs/images/free-generative-ai.svg)
+
+AI操作タブから「AIと会話」を選び、[OpenRouter APIキー](https://openrouter.ai/keys) を利用者自身で発行・入力する。入力と直近会話の外部送信に同意した場合のみ送信する。キーはAPK・GitHub・DataStore・ログ・保存状態に記録せず、チャット画面のメモリのみで保持する。画面を離れると破棄する。
+
+固定HTTPSエンドポイント chat/completions に openrouter/free のみを指定し、provider.max_price の prompt/completion/request/image を0、data_collection を deny に指定する。有料モデルへの代替、ツール・プラグイン、外部検索、アプリ側自動再試行は実装しない。無料枠の上限、提供元の稼働状況・データポリシー条件によっては応答できない。外部サービスの条件は変わり得るためキーの利用制限も確認する。無料利用のためにクレジットを購入する必要はない。
+
+日本語会話、直近最大8メッセージの画面内履歴、1回1000 UTF-16コード単位の入力・最大768生成トークンを使用。通知、曲名、位置情報、端末状態をモデルへ自動送信しない。音声認識は従来の操作画面のみ。AIが提案した対応コマンドは厳格な最終行解析を通し、利用者が操作画面へ転送してから、既存の確認・実行ボタンを使用する。モデルが直接端末を操作する経路はない。切断・利用上限・未対応応答はエラー表示し、秘密をログに出さない。
+
+追加する権限は通常権限 INTERNET のみ。初期競合判定、通知アクセス、自動復帰、固定署名を維持する。JVMテスト6件、Androidテスト7件（JSONと偽通信を利用）を追加。実通信、無料モデルとの互換性、CI、実機描画は未確認。キーをチャットやGitHubへ貼らないこと。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
@@ -223,6 +238,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 17。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 18。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02の署名CIは合格。Alpha 02のUIは17/18合格、実機受入は未確認。M3 Alpha 01のCI・実機受入も未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02の署名CIは合格。Alpha 02のUIは17/18合格、実機受入は未確認。M3 Alpha 01の署名CI・UI検証は合格。M3 Alpha 02のCI、実通信および実機受入は未確認。main への統合は検証後に判断する。

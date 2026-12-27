@@ -79,9 +79,10 @@ class MainActivity : ComponentActivity() {
                 val profiles by store.profiles.collectAsState(initial = emptyMap())
                 var page by rememberSaveable { mutableStateOf("home") }
                 var parent by rememberSaveable { mutableStateOf("settings") }
+                var assistantDraft by remember { mutableStateOf("") }
                 val pageState = rememberSaveableStateHolder()
                 fun openDetail(destination: String) {
-                    parent = if (page == "home") "home" else "settings"
+                    parent = if (page == "home" || page == "intelligence") page else "settings"
                     page = destination
                 }
                 var saving by remember { mutableStateOf(false) }
@@ -164,7 +165,13 @@ class MainActivity : ComponentActivity() {
                                     when (destination) {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
                                             start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") }, { openDetail("label") }, { openDetail("profiles") })
-                                        "intelligence" -> IntelligencePage(state, idleSettings, availability, { executeAssistant(it) })
+                                        "intelligence" -> IntelligencePage(state, idleSettings, availability,
+                                            initialDraft = assistantDraft, onOpenChat = { openDetail("chat") },
+                                            onDraftConsumed = { assistantDraft = "" }, onExecute = { executeAssistant(it) })
+                                        "chat" -> FreeChatPage(onReview = { candidate ->
+                                            assistantDraft = candidate
+                                            page = "intelligence"
+                                        })
                                         "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
                                         "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
                                             destination, selectedMode, idleSettings, glass, editable, !saving,
@@ -205,6 +212,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (!tabsVisible) IosNavigationBar(
                             title = when (page) {
+                                "chat" -> "AIチャット"
                                 "mode" -> "表示モード"
                                 "duration" -> "表示時間"
                                 "icons" -> "アイコン"

@@ -30,3 +30,10 @@ HyperBridge は Apache-2.0。本版は公開仕様と上記資料に基づく独
 
 - https://developer.android.com/reference/android/speech/RecognizerIntent — Android speech result activity, language, offline preference (may be ignored by implementation), missing handler fallback.
 - https://developer.android.com/develop/ui/compose/testing/synchronization — external data loading and waitUntil synchronization, with original selection assertions retained.
+
+## M3 Alpha 02
+
+- https://openrouter.ai/openrouter/free — free model router.
+- https://openrouter.ai/docs/api_reference/limits — free rate limits.
+- https://openrouter.ai/docs/guides/routing/provider-selection — provider price caps and data policy routing.
+- https://openrouter.ai/keys — user-managed credentials.

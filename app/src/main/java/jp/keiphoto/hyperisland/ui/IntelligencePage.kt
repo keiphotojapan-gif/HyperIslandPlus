@@ -50,6 +50,9 @@ fun IntelligencePage(
     state: ProbeRuntime.Snapshot,
     idle: IdleSettings,
     availability: AssistantAvailability,
+    initialDraft: String = "",
+    onOpenChat: (() -> Unit)? = null,
+    onDraftConsumed: () -> Unit = {},
     onExecute: (AssistantCommand) -> Boolean
 ) {
     val c = MaterialTheme.colorScheme
@@ -63,6 +66,12 @@ fun IntelligencePage(
         draft = value
         pending = null
         response = "内容を確認してから実行します。"
+    }
+    LaunchedEffect(initialDraft) {
+        if (initialDraft.isNotEmpty()) {
+            update(initialDraft)
+            onDraftConsumed()
+        }
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         voiceOpen = false
@@ -111,6 +120,8 @@ fun IntelligencePage(
                 style = MaterialTheme.typography.bodyMedium)
         }
     }
+    if (onOpenChat != null) IosActionButton("AIと会話", R.drawable.ic_ui_message_square, !voiceOpen,
+        false, onOpenChat, Modifier.fillMaxWidth())
     Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(24.dp),
         modifier = Modifier.fillMaxWidth()) {
         BasicTextField(value = draft, onValueChange = {
@@ -164,7 +175,7 @@ fun IntelligencePage(
             }
         }
     }
-    Text("自由会話型AIではなく、対応操作だけを解釈します。音声は端末の認識サービスに渡り、サービスによって外部送信される場合があります。入力履歴はこのアプリに保存しません。",
+    Text("この操作画面は端末内で対応コマンドを解釈します。自由会話は「AIと会話」から利用できます。音声は端末の認識サービスに渡り、サービスによって外部送信される場合があります。入力履歴はこのアプリに保存しません。",
         color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
     if (consent) {
         AlertDialog(onDismissRequest = { consent = false },
