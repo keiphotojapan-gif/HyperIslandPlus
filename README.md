@@ -1,4 +1,4 @@
-# Hyper Island+ · M1 Alpha 02
+# Hyper Island+ · M1 Alpha 03 — update verification
 
 ![Project architecture](docs/images/m1-overview.svg)
 
@@ -11,8 +11,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | 工程 | 状態 |
 |---|---|
 | M0 / 純正表示 | v0.0.1 で実機確認。初期版復元後の CI も成功 |
-| M1 / 表示モード | Alpha 01・02 のCIは成功。Alpha 02の実機表示は未確認 |
-| M1 / 継続署名 | アプリ本体CI合格。CLIブラウザ認証完了を確認。登録・固定署名APKは再検証待ち |
+| M1 / 表示モード | Alpha 01・02 のCIは成功。実機表示は未確認。Alpha 03 は機能を変えない更新検証版 |
+| M1 / 継続署名 | Alpha 02 の固定署名APK生成・証明書照合成功。Alpha 03 との上書き更新試験が次の工程 |
 | M1 / 自動復帰・永久表示 | 未実装 |
 | M2 / 拡張機能 | 計画 |
 | M3 / AI・独自アニメーション | 計画 |
@@ -20,15 +20,34 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 初期版の実機で音楽との一時的な並列表示があった。v0.0.2–0.0.4 の競合変更後に表示不能となり、v0.0.1 の全ファイルを復元したところ、2026-12-27 にホーム画面の TEST 表示が再確認された。実機画像ではアプリ内部に戻った際に島が見えない状態も確認されており、通知の送信時間と実際の描画時間は別に扱う。完全な排他制御や永久表示は未確認。
 
+## 最新の成果物と次の確認
+
+**2026-12-27 14:50 JST：初の固定署名付き Alpha 02 APK の生成・アップロードに成功。**
+
+[Alpha 02 固定署名 APK（Version Code 6）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52064703360/artifacts/17957727193) · [成功したビルドログ](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52064703360)
+
+成果物は ZIP（7,096,465 バイト）。展開して HyperIslandPlus.apk を使用する。診断用 debug APK は継続更新に使わない。アプリID、単独署名者、登録済み公開証明書との一致、APKのアラインメント、整合性レポート生成を CI が確認した。単体テスト・Debug/Release Lint・両ビルド・凍結コア照合も合格。
+
+![署名版の上書き更新テスト](docs/images/signed-update-test.svg)
+
+Alpha 03（Version Code 7）は上書き更新の確認専用。Alpha 02 から変更する Android ファイルはビルドのバージョン番号と画面下部のバージョン表示のみであり、機能、権限、通知ペイロード、競合判定は変更しない。Alpha 03 の CI は未確認。生成後は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の該当コミットで hyper-island-plus-signed-update を取得する。
+
+1. 初回だけ必要に応じて旧デバッグ版をアンインストールし、固定署名 Alpha 02 を導入する。旧アプリのデータはアンインストールで失われる。
+2. 通知アクセスと必要な制限付き設定を許可し、Standard の純正表示を確認する。Always-On を選択して設定が保存されることも確認する。
+3. Alpha 03 の署名済みAPKが生成されたら、両ZIP内の signing-certificate.txt の SHA-256 指紋が一致することを確認する。
+4. Alpha 02 を削除せずに Alpha 03 を上書きインストールする。バージョンコード7への更新、保存したモード、通知アクセスの許可と接続、純正表示を確認する。OSが再許可を要求した場合はその結果を記録する。
+
+署名版の初回生成は合格だが、2つのAPK間の指紋比較、Android上の実際の更新、制限付き設定の維持、10分表示は未検証。秘密鍵の再生成は不要。
+
 ## 検証記録
 
-[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。[Alpha 02 の初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52060200767)（2026-12-27、`fa7625a`）も凍結コア照合、単体テスト、Debug/Release Lint、Debug/Releaseビルドがすべて成功。05:05 UTC（日本時間14:05）のログでは固定署名未設定のため配布用成果物が生成されなかった。再検証 [52061165109](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52061165109)（`fac8378`）もアプリ本体の全ビルド検証と凍結コア照合が成功したが、14:14 JST のログでは固定署名が未設定で、配布用APKは生成されなかった。14:19 JST の利用者提供画像で、Codespacesの既定 GITHUB_TOKEN を使用した Secrets API の HTTP 403 を確認。スクリプトは鍵生成前の照会で停止していた。[復旧手順更新後のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52062411781)（37f82fa）は14:26 JSTにアプリ本体・凍結コアが合格し、署名は未設定でスキップされた。14:43 JSTの提供画面では CLI のブラウザ認証成功を確認したが、署名登録成功はまだ確認できていない。今回、認証後の再ビルドに向けて不足設定名の診断、登録直後の確認、手動実行時の署名を追加。開発ブランチの配布用ビルドでは署名不足を明示的に失敗扱いにする。競合判定、アプリ機能・バージョンは変更しない。
+[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。[Alpha 02 の初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52060200767)（2026-12-27、`fa7625a`）も凍結コア照合、単体テスト、Debug/Release Lint、Debug/Releaseビルドがすべて成功。05:05 UTC（日本時間14:05）のログでは固定署名未設定のため配布用成果物が生成されなかった。再検証 [52061165109](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52061165109)（`fac8378`）もアプリ本体の全ビルド検証と凍結コア照合が成功したが、14:14 JST のログでは固定署名が未設定で、配布用APKは生成されなかった。14:19 JST の利用者提供画像で、Codespacesの既定 GITHUB_TOKEN を使用した Secrets API の HTTP 403 を確認。スクリプトは鍵生成前の照会で停止していた。[復旧手順更新後のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52062411781)（37f82fa）は14:26 JSTにアプリ本体・凍結コアが合格し、署名は未設定でスキップされた。14:43 JSTの提供画面では CLI のブラウザ認証成功を確認したが、署名登録成功はまだ確認できていない。今回、認証後の再ビルドに向けて不足設定名の診断、登録直後の確認、手動実行時の署名を追加。開発ブランチの配布用ビルドでは署名不足を明示的に失敗扱いにする。当時の修正では競合判定、アプリ機能・バージョンは変更しなかった。続く CI 52064703360（a36b515）で署名まで成功した。
 
 ![署名検証の流れ](docs/images/signing-verification.svg)
 
 ![署名の設定確認フロー](docs/images/signing-preflight.svg)
 
-図は処理フローであり、署名成功の実測結果ではない。
+図は処理フロー。初回固定署名APKの生成成功は上記CIで確認済み。
 
 署名済みAPKの公開条件に証明書SHA-256の形式、単独署名者、APKのアラインメント、パッケージ名の照合を追加した。成功した場合のみAPK、公開証明書レポート、パッケージ・バージョン・コミット情報、APKのSHA-256チェックサムを公開する。秘密鍵とパスワードは成果物に含めない。
 
@@ -63,9 +82,11 @@ flowchart TD
 
 GitHub Actions の一時的なデバッグ署名を配布用に使い続けると、更新時の証明書不一致が発生し得る。継続更新には同一 applicationId、同一署名鍵、増加する versionCode が必要。
 
-今回の applicationId は従来と同じ jp.keiphoto.hyperisland、versionCode は6。過去の5以下から更新できる番号だが、初回の固定署名への移行は証明書が違えばアンインストールが必要。
+applicationId は従来と同じ jp.keiphoto.hyperisland。初回固定署名 Alpha 02 は versionCode 6、更新検証用 Alpha 03 は versionCode 7。初回の固定署名への移行は証明書が違えばアンインストールが必要。
 
-### 初回署名設定（管理者が一度だけ実施）
+### 初回署名設定（管理者が一度だけ実施・現行の署名は設定済み）
+
+**現行リポジトリでは署名付きビルドが成功済みなので、以下の鍵生成・認証手順を繰り返さない。** 鍵とパスワードを安全にバックアップしてから追加のCLI認証をログアウトする。以下は復旧用の記録。
 
 信頼できるローカル端末の Bash 環境、または信頼できる Codespace で Java、OpenSSL、GitHub CLI を用意し、リポジトリの Actions secrets と variables に書き込めるアカウントで認証する。
 
@@ -121,4 +142,4 @@ bash scripts/verify-frozen-core.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:lintDebug :app:assembleDebug
 ```
 
-以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01とAlpha 02の初回CIは合格済み、追加のCIもアプリ本体は合格、署名は未設定。Codespacesのブラウザ認証は完了。登録後の署名付きAPKを検証する。実機は未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。
+以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 02 の固定署名APK生成・CIは合格。Alpha 03 のCI・2版間の証明書比較・実機での上書き更新・権限保持・M1の表示時間は未確認。main への統合は検証後に判断する。

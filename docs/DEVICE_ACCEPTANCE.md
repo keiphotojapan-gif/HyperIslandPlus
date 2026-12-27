@@ -64,3 +64,18 @@ Alpha 01 CI passed (run 52058749741); persistent signing was not configured and 
 - Run 52061165109 (fac8378): all application build checks passed; signed artifact skipped because signing was not configured. User's 2026-12-27 14:19 JST terminal screenshot shows HTTP 403 Resource not accessible by integration during Actions secret listing with the default Codespaces GITHUB_TOKEN. No key generation was reached in that invocation. Owner-authorized CLI web login and explicit per-command environment exclusion are documented. Signed APK and permission retention remain unverified.
 
 - Run 52062411781 (37f82fa) completed at 14:26 JST: frozen core and application checks passed; signed artifact skipped. A later screenshot at 14:43 JST showed successful owner CLI browser authentication, not completed signing setup. CI now fails explicitly when required signing configuration is missing on develop/m0 push or workflow_dispatch, and reports names only. Setup verifies registered names and public pin. Signed build, in-place installation and permission retention remain pending. No changes to Android source or version.
+
+## First persistent-signature build — 2026-12-27 14:50 JST
+
+[Run 52064703360](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52064703360), a36b515: all frozen core, JVM, debug/release lint and build, persistent signing, single signer, certificate pin, APK alignment and package checks passed. The signed-update artifact 17957727193 is available (7,096,465 bytes). Package jp.keiphoto.hyperisland, versionCode 6, versionName 0.1.0-m1-alpha02. No private signing values are recorded here.
+
+Alpha 03 increments the versionCode to 7 and updates the version label only; no feature or permission changes. It is intended for the in-place update test, not a new feature release. Its build and actual installation have not yet been verified.
+
+| Test | Result / next step |
+|---|---|
+| Persistent signing and registered certificate match | Alpha 02 CI passed |
+| Signed artifact present | Alpha 02 verified |
+| Alpha 02 vs Alpha 03 public certificate SHA-256 | Compare the two certificate reports; pending |
+| In-place update 6 to 7 | Pending device test |
+| Retained mode, notification access and restricted settings | Pending device test |
+| Standard and Always-On actual native duration | Pending device test |

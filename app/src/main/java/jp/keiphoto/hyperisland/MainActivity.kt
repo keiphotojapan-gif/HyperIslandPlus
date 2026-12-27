@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                             Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("M1 開発版：表示時間の延長のみを検証。自動復帰・永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha02", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha03", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
