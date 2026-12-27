@@ -1,8 +1,8 @@
-# Hyper Island+ · M1 Alpha 07 / Liquid Glass
+# Hyper Island+ · M1 Alpha 08 / Minimal UI
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
-HyperOS の純正アイランドを利用する独立した Android 拡張アプリ。Xiaomi 公式アプリや特権システムアプリではありません。HyperBridge は技術資料として参照し、UI とアイコンは独自実装です。
+HyperOS の純正アイランドを利用する独立した Android 拡張アプリ。Xiaomi 公式アプリや特権システムアプリではありません。HyperBridge は技術資料として参照し、UIは独自ブランドを維持し、LiquidDroid・Glasmio・Inter・Lucideの利用可能な実装を導入しています。
 
 [![Android verification](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/workflows/android.yml/badge.svg?branch=develop%2Fm0)](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions)
 
@@ -15,7 +15,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M1 Alpha 04 | 10/30/60分の表示要求・任意の復帰制御 | CI・署名成功、実機確認待ち |
 | M1 Alpha 05 | 独自待機アイコンの選択・永続保存 | CI・署名成功、実機確認待ち |
 | M1 Alpha 06 | LiquidDroid portable の実際の描画エンジンと操作バー | CI・署名成功、実機確認待ち |
-| M1 Alpha 07 | 背景・設定パネル・選択モーション刷新 | 実装、CI・実機確認待ち |
+| M1 Alpha 07 | 背景・設定パネル・選択モーション刷新 | CI・署名成功、アプリ起動と要求中画面を利用者画像で確認 |
+| M1 Alpha 08 | iOS風2タブ・診断分離・公式色とOSS文字スタイル | 実装、CI・実機確認待ち |
 | M2 | 独自拡張・アイコン・設定UI | 計画 |
 | M3 | Hyper Intelligence・音声AI・モーション | 計画 |
 | M4 | 対応する高度な端末統合 | 計画 |
@@ -30,7 +31,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 06 固定署名APK（Code 10）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52071231239/artifacts/17959619592)** — [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52071231239) で本家の単体テスト・両ビルド・固定署名が成功。実機描画は未確認。
 
-Alpha 07（Code 11）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから固定署名成果物を取得する。CIは未確認。
+**CI成功済み：[Alpha 07 固定署名APK（Code 11）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894/artifacts/17961311880)** — [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894)。利用者画像でAlpha 07の画面表示・Focus許可・60分の表示要求中を確認。純正島の実際の表示、復帰、屈折品質・性能は未確認。
+
+Alpha 08（Code 12）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから固定署名成果物を取得する。CIは未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -61,6 +64,21 @@ Alpha 07（Code 11）は [Actions](https://github.com/keiphotojapan-gif/HyperIsl
 ![UIとサンプリング構造](docs/images/liquid-design.svg)
 
 独立したアプリ内のグラデーション背景を設定パネル6個とプレビューの本家 runeGlass でサンプリングし、下部操作バーは別のスクロールソースをサンプリングする。選択カードはMaterial3を維持し180msの選択色・枠線の遷移、プレビューは220msの状態遷移を追加。プレビューは通知要求状態であり純正アイランドの表示検出ではない。幅350dp未満またはフォント倍率1.5以上では選択肢を1列にし、高さ300dp未満・幅280dp未満・フォント倍率1.5超ではインライン開始停止を使用する。ガラスのON/OFFと不透明フォールバックを維持。CIで本家ソース、テスト、ライセンスのハッシュも固定照合する。通知・競合・復帰制御、署名、権限は変更しない。描画性能と実機動作は未確認。
+
+### Alpha 08 / Apple HIG に沿った情報設計
+
+![シンプルなホームと設定](docs/images/minimal-ui.svg)
+
+[Apple HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials) の操作層とコンテンツ層の分離に従い、すべての設定パネルをガラスにする従来の方式を廃止。LiquidDroid の実際のレンズを下部タブのみに使い、内容は無彩色のグループリストとする。
+
+- ホーム：表示要求状態、プレビュー、開始/停止、表示モードのみを中心に表示。
+- 設定：モード・時間・アイコン・自動復帰・外観。
+- 通知・診断：従来の権限操作、端末/ROM、競合・許可状態、観測記録、署名指紋を保存・表示。
+- このアプリについて：OSSライセンスと出典。
+
+[Apple HIG Color](https://developer.apple.com/design/human-interface-guidelines/color) の現行システム色（青 #0088FF / #0091FF、緑 #34C759 / #30D158、赤 #FF383C / #FF4245、システムグレー等）を適用。主要ボタンは高コントラスト青 #1E6EF4 / #5CB8FF。ライト/ダークに自動追従する。Appleのロゴ、SF Pro、SF Symbols、CoreGlyphs等の固有資産は配布権が確認できないため使用しない。Glasmioの実際の色トークンと文字スタイルソース、Inter可変フォント、Lucideのベクターを導入。日本語はAndroidのフォールバック。詳細は [設計出典とライセンス](docs/IOS_DESIGN_SOURCES.md)。
+
+この変更はアプリのUIのみ。純正アイランドの外観をOS外から改変しない。競合判定、通知、復帰、権限、署名、DataStoreのキー・値は従来通り。CIで固定したデザイン資産も照合する。端末での表示・操作確認は未実施。
 
 ## 03 / 新しい表示モード
 
@@ -126,9 +144,10 @@ Kotlin / Jetpack Compose / JDK 17 / Android SDK 35 / Gradle 8.11.1 / AGP 8.9.2�
 ```sh
 bash scripts/verify-frozen-core.sh
 bash scripts/verify-liquiddroid.sh
+bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 11。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 12。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜06のCIは合格、実機受入は未確認。Alpha 07のCI・実機受入も未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08のCIと実機受入は未確認。main への統合は検証後に判断する。
