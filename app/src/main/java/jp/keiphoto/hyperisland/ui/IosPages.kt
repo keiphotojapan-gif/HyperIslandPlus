@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -26,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.R
 import jp.keiphoto.hyperisland.core.Conflict
 import jp.keiphoto.hyperisland.core.Decision
@@ -49,14 +53,19 @@ private fun Glyph(id: Int, tint: Color = MaterialTheme.colorScheme.onSurface, si
 @Composable
 fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Row(modifier.runeGlass(backdrop, RoundedCornerShape(36.dp), c.surface.copy(alpha = .76f), c.surface, 18.dp)
+    val shell = if (backdrop != null) Modifier.runeGlass(backdrop, RoundedCornerShape(36.dp), c.surface.copy(alpha = .76f), c.surface, 5.dp)
+        else Modifier.clip(RoundedCornerShape(36.dp)).background(c.surface)
+    Row(modifier.then(shell)
         .padding(5.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(Triple("home", "ホーム", R.drawable.ic_ui_house), Triple("settings", "設定", R.drawable.ic_ui_settings)).forEach { (key, title, icon) ->
             val chosen = page == key
             val tint = if (chosen) c.primary else c.onSurfaceVariant
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(30.dp))
-                .background(if (chosen) c.primary.copy(alpha = .12f) else Color.Transparent)
-                .selectable(chosen, role = Role.Tab, onClick = { navigate(key) })
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed) .94f else 1f, spring(.8f, 500f), label = "tabPress")
+            Column(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(30.dp))
+                .background(if (chosen) c.surfaceVariant else Color.Transparent)
+                .selectable(chosen, interactionSource = interaction, indication = null, role = Role.Tab, onClick = { navigate(key) })
                 .heightIn(min = 58.dp).padding(vertical = 8.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Glyph(icon, tint, 24)
@@ -67,21 +76,16 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
     }
 }
 
-@Composable private fun Header(title: String, back: (() -> Unit)? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (back != null) TextButton(onClick = back, contentPadding = PaddingValues(start = 0.dp, end = 12.dp)) {
-            Glyph(R.drawable.ic_ui_arrow_left, MaterialTheme.colorScheme.primary, 20)
-            Spacer(Modifier.width(5.dp)); Text("設定")
-        }
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-    }
+@Composable private fun Header(title: String) {
+    Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(horizontal = 4.dp))
 }
 
 @Composable private fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        if (title != null) Text(title, Modifier.padding(start = 14.dp), style = MaterialTheme.typography.bodySmall,
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) Text(title, Modifier.padding(start = 16.dp, bottom = 1.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp),
+        Surface(color = MaterialTheme.colorScheme.surface, shape = IosContinuousShape(26.dp),
             modifier = Modifier.fillMaxWidth()) {
             Column(content = content)
         }
@@ -89,7 +93,7 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
 }
 
 @Composable private fun Separator() {
-    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable private fun Item(
@@ -97,32 +101,24 @@ fun IosTabs(page: String, navigate: (String) -> Unit, backdrop: RuneBackdrop?, m
     enabled: Boolean = true, action: (() -> Unit)? = null
 ) {
     val c = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val highlight by animateFloatAsState(if (pressed && enabled) 1f else 0f, label = "rowHighlight")
     val tap = when {
         action == null -> Modifier
-        chosen != null -> Modifier.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = action)
-        else -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = action)
+        chosen != null -> Modifier.selectable(chosen, interactionSource = interaction, indication = null, enabled = enabled, role = Role.RadioButton, onClick = action)
+        else -> Modifier.clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = action)
     }
-    Row(Modifier.fillMaxWidth().then(tap).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().background(c.surfaceVariant.copy(alpha = .65f * highlight))
+        .then(tap).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) Glyph(icon, c.primary, 22)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = if (enabled) c.onSurface else c.onSurfaceVariant)
         if (detail != null) Text(detail, Modifier.weight(.8f, fill = false), textAlign = TextAlign.End,
-            color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         if (chosen == true) Glyph(R.drawable.ic_ui_check, c.primary, 20)
-        else if (action != null && chosen == null) Glyph(R.drawable.ic_ui_chevron_right, c.onSurfaceVariant, 16)
-    }
-}
-
-@Composable private fun Toggle(title: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked, change, enabled = enabled, colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White, checkedTrackColor = IosPalette.green(isSystemInDarkTheme()),
-            checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = c.surfaceVariant, uncheckedBorderColor = Color.Transparent))
+        else if (action != null && chosen == null) Glyph(R.drawable.ic_ui_chevron_right, c.onSurfaceVariant.copy(alpha = .75f), 16)
     }
 }
 
@@ -136,7 +132,7 @@ private fun timeLabel(seconds: Int) = "%d:%02d".format(java.util.Locale.ROOT, se
 
 @Composable
 fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings, canStart: Boolean, canStop: Boolean,
-             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, diagnostics: () -> Unit) {
+             start: () -> Unit, stop: () -> Unit, settings: () -> Unit, durationSettings: () -> Unit, diagnostics: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val widthFraction by animateFloatAsState(if (state.running && !state.waitingForRestore) .68f else .48f,
         spring(dampingRatio = .85f, stiffness = 300f), label = "preview")
@@ -148,7 +144,7 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
         else -> "設定を確認"
     }
     Header("Hyper Island+")
-    Surface(color = c.surface, shape = RoundedCornerShape(30.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = c.surface, shape = IosContinuousShape(30.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -162,22 +158,16 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
             if (state.running) Text(timeLabel(state.secondsRemaining), style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.SemiBold)
             else Text("プレビュー", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            Button(onClick = if (canStop) stop else start, enabled = canStop || canStart,
-                shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (canStop) c.surfaceVariant else IosPalette.prominent(isSystemInDarkTheme()),
-                    contentColor = if (canStop) c.onSurface else c.onPrimary)) {
-                Glyph(if (canStop) R.drawable.ic_ui_square else R.drawable.ic_ui_power,
-                    if (canStop) c.onSurface else c.onPrimary, 20)
-                Spacer(Modifier.width(8.dp))
-                Text(if (canStop) "停止" else "開始", style = MaterialTheme.typography.labelLarge)
-            }
+            IosActionButton(if (canStop) "停止" else "開始",
+                if (canStop) R.drawable.ic_ui_square else R.drawable.ic_ui_power,
+                canStop || canStart, !canStop, if (canStop) stop else start, Modifier.fillMaxWidth())
         }
     }
     Group {
         Item("表示モード", mode.title(), icon = R.drawable.ic_ui_settings, action = settings)
         if (mode == DisplayMode.ALWAYS_ON) {
             Separator()
-            Item("表示時間", "${idle.duration.seconds / 60}分", action = settings)
+            Item("表示時間", "${idle.duration.seconds / 60}分", action = durationSettings)
         }
     }
     if (state.decision != Decision.READY && !state.running && !state.refreshPending) {
@@ -186,57 +176,87 @@ fun HomePage(state: ProbeRuntime.Snapshot, mode: DisplayMode, idle: IdleSettings
 }
 
 @Composable
-fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean, editable: Boolean, canSave: Boolean,
-                 setMode: (DisplayMode) -> Unit, setDuration: (IdleDuration) -> Unit, setIcon: (IdleIcon) -> Unit,
-                 setRestore: (Boolean) -> Unit, setGlass: (Boolean) -> Unit, diagnostics: () -> Unit, about: () -> Unit) {
+fun SettingsPage(mode: DisplayMode, idle: IdleSettings, glass: Boolean,
+                 open: (String) -> Unit) {
     Header("設定")
-    Group("表示モード") {
-        Column(Modifier.selectableGroup()) {
-            DisplayMode.entries.forEachIndexed { i, value ->
-                if (i > 0) Separator()
-                Item(value.title(), if (value == DisplayMode.STANDARD) "60秒" else "10〜60分",
-                    chosen = mode == value, enabled = editable, action = { setMode(value) })
-            }
+    Group("アイランド") {
+        Item("表示モード", mode.title(), action = { open("mode") })
+        if (mode == DisplayMode.ALWAYS_ON) {
+            Separator()
+            Item("表示時間", "${idle.duration.seconds / 60}分", action = { open("duration") })
+            Separator()
+            Item("アイコン", idle.icon.label(), action = { open("icons") })
+            Separator()
+            Item("自動復帰", if (idle.autoResume) "オン" else "オフ", action = { open("recovery") })
         }
     }
-    if (mode == DisplayMode.ALWAYS_ON) {
-        Group("表示時間") {
-            Column(Modifier.selectableGroup()) {
-                IdleDuration.entries.forEachIndexed { i, value ->
-                    if (i > 0) Separator()
-                    Item("${value.seconds / 60}分", chosen = idle.duration == value,
-                        enabled = editable, action = { setDuration(value) })
-                }
-            }
-        }
-        Group("アイコン") {
-            Column(Modifier.selectableGroup()) {
-                IdleIcon.entries.forEachIndexed { i, value ->
-                    if (i > 0) Separator()
-                    Item(value.label(), icon = value.drawableId(), chosen = idle.icon == value,
-                        enabled = editable, action = { setIcon(value) })
-                }
-            }
-        }
-        Group { Toggle("自動復帰", idle.autoResume, editable, setRestore) }
-        Footnote("純正機能の終了後、設定した時間内で最大3回復帰します。")
+    Group {
+        Item("外観", if (glass) "Liquid Glass" else "不透明", action = { open("appearance") })
     }
-    Group("外観") {
-        Toggle("Liquid Glass", glass, canSave, setGlass)
-    }
-    Group("その他") {
-        Item("通知・診断", icon = R.drawable.ic_ui_activity, action = diagnostics)
+    Group {
+        Item("通知・診断", icon = R.drawable.ic_ui_activity, action = { open("diagnostics") })
         Separator()
-        Item("このアプリについて", action = about)
+        Item("このアプリについて", action = { open("about") })
+    }
+}
+
+@Composable
+fun PreferencePage(page: String, mode: DisplayMode, idle: IdleSettings, glass: Boolean,
+                   editable: Boolean, canSave: Boolean, setMode: (DisplayMode) -> Unit,
+                   setDuration: (IdleDuration) -> Unit, setIcon: (IdleIcon) -> Unit,
+                   setRestore: (Boolean) -> Unit, setGlass: (Boolean) -> Unit) {
+    when (page) {
+        "mode" -> {
+            Group {
+                Column(Modifier.selectableGroup()) {
+                    DisplayMode.entries.forEachIndexed { i, value ->
+                        if (i > 0) Separator()
+                        Item(value.title(), if (value == DisplayMode.STANDARD) "60秒" else "10〜60分",
+                            chosen = mode == value, enabled = editable, action = { setMode(value) })
+                    }
+                }
+            }
+            Footnote("Standardは60秒、Always-Onは最大60分の表示を要求します。")
+        }
+        "duration" -> {
+            Group {
+                Column(Modifier.selectableGroup()) {
+                    IdleDuration.entries.forEachIndexed { i, value ->
+                        if (i > 0) Separator()
+                        Item("${value.seconds / 60}分", chosen = idle.duration == value,
+                            enabled = editable, action = { setDuration(value) })
+                    }
+                }
+            }
+            Footnote("実際の表示時間はHyperOSが決定します。")
+        }
+        "icons" -> {
+            Group {
+                Column(Modifier.selectableGroup()) {
+                    IdleIcon.entries.forEachIndexed { i, value ->
+                        if (i > 0) Separator()
+                        Item(value.label(), icon = value.drawableId(), chosen = idle.icon == value,
+                            enabled = editable, action = { setIcon(value) })
+                    }
+                }
+            }
+        }
+        "recovery" -> {
+            Group { IosToggleRow("自動復帰", idle.autoResume, editable, setRestore) }
+            Footnote("純正機能の終了後、設定した時間内で最大3回復帰します。")
+        }
+        "appearance" -> {
+            Group { IosToggleRow("Liquid Glass", glass, canSave, setGlass) }
+            Footnote("ナビゲーションの透明感を変更します。")
+        }
     }
 }
 
 @Composable
 fun DiagnosticsPage(state: ProbeRuntime.Snapshot, listenerGranted: Boolean?, observation: String, identity: BuildIdentity?,
-                    packageName: String, back: () -> Unit, refresh: () -> Unit, appNotifications: () -> Unit,
+                    packageName: String, refresh: () -> Unit, appNotifications: () -> Unit,
                     listenerSettings: () -> Unit, appInfo: () -> Unit, focusSettings: () -> Unit,
                     record: (Boolean) -> Unit, clear: () -> Unit) {
-    Header("通知・診断", back)
     Group("状態") {
         Item("Focusプロトコル", state.capability?.protocol?.toString() ?: "未確認")
         Separator()
@@ -297,10 +317,9 @@ fun DiagnosticsPage(state: ProbeRuntime.Snapshot, listenerGranted: Boolean?, obs
 }
 
 @Composable
-fun AboutPage(version: String, back: () -> Unit) {
+fun AboutPage(version: String) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf<String?>(null) }
-    Header("このアプリについて", back)
     Group {
         Item("Hyper Island+", version)
         Separator()

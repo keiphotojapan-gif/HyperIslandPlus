@@ -1,4 +1,4 @@
-# Hyper Island+ · M1 Alpha 08 / Minimal UI
+# Hyper Island+ · M1 Alpha 09 / Native-inspired controls
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -16,7 +16,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M1 Alpha 05 | 独自待機アイコンの選択・永続保存 | CI・署名成功、実機確認待ち |
 | M1 Alpha 06 | LiquidDroid portable の実際の描画エンジンと操作バー | CI・署名成功、実機確認待ち |
 | M1 Alpha 07 | 背景・設定パネル・選択モーション刷新 | CI・署名成功、アプリ起動と要求中画面を利用者画像で確認 |
-| M1 Alpha 08 | iOS風2タブ・診断分離・公式色とOSS文字スタイル | 実装、CI・実機確認待ち |
+| M1 Alpha 08 | iOS風2タブ・診断分離・公式色とOSS文字スタイル | 修正版CI・固定署名成功、実機未確認 |
+| M1 Alpha 09 | 階層型設定・独自スイッチ・円形戻るボタン・遷移 | ソース実装、CI・実機確認待ち |
 | M2 | 独自拡張・アイコン・設定UI | 計画 |
 | M3 | Hyper Intelligence・音声AI・モーション | 計画 |
 | M4 | 対応する高度な端末統合 | 計画 |
@@ -33,7 +34,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 07 固定署名APK（Code 11）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894/artifacts/17961311880)** — [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52072290894)。利用者画像でAlpha 07の画面表示・Focus許可・60分の表示要求中を確認。純正島の実際の表示、復帰、屈折品質・性能は未確認。
 
-Alpha 08（Code 12）の[初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52074549863)（aded947）は、凍結コアとデザイン資産の照合に合格したが、Kotlinのコンパイルで失敗した。Material3の DisplayMode と独自coreの DisplayMode がワイルドカードimportで衝突したため、MainActivity.kt と IosPages.kt のcore型を明示importに修正。機能、画面デザイン、署名、バージョンコードは変更しない。修正版の成果物は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから取得する。修正版のCIと実機動作は未確認。
+**CI成功済み：[Alpha 08 固定署名APK（Code 12）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52075012693/artifacts/17961818806)** — [修正版CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52075012693)（c66752d）。初回の型名衝突は明示importで修正済み。単体テスト、Lint、Debug/Release APK、凍結コア、デザイン資産、固定署名の照合に成功。実機未確認。
+
+Alpha 09（Code 13）の固定署名APKは [開発ブランチのActions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の該当する成功ビルドから取得する。CIは未確認。診断用debug版ではなく hyper-island-plus-signed-update を使用。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -79,6 +82,20 @@ Alpha 08（Code 12）の[初回CI](https://github.com/keiphotojapan-gif/HyperIsl
 [Apple HIG Color](https://developer.apple.com/design/human-interface-guidelines/color) の現行システム色（青 #0088FF / #0091FF、緑 #34C759 / #30D158、赤 #FF383C / #FF4245、システムグレー等）を適用。主要ボタンは高コントラスト青 #1E6EF4 / #5CB8FF。ライト/ダークに自動追従する。Appleのロゴ、SF Pro、SF Symbols、CoreGlyphs等の固有資産は配布権が確認できないため使用しない。Glasmioの実際の色トークンと文字スタイルソース、Inter可変フォント、Lucideのベクターを導入。日本語はAndroidのフォールバック。詳細は [設計出典とライセンス](docs/IOS_DESIGN_SOURCES.md)。
 
 この変更はアプリのUIのみ。純正アイランドの外観をOS外から改変しない。競合判定、通知、復帰、権限、署名、DataStoreのキー・値は従来通り。CIで固定したデザイン資産も照合する。端末での表示・操作確認は未実施。
+
+### Alpha 09 / 参考画像に基づくコントロールの再構築
+
+![階層型設定とコントロールの設計図](docs/images/ios-controls.svg)
+
+利用者が提示したiOS 27風設定画面5枚を優先的な視覚基準にし、[Apple HIG Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)、[Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles)、[Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)、[Navigation and search](https://developer.apple.com/design/human-interface-guidelines/navigation-and-search) および [Glasmio design reference](https://github.com/NEORUAA/Glasmio/blob/9433e00dfbfe2170117728bb4117cca645619dce/docs/design-reference.md) に基づいて設定画面・操作部品を再構築。参考画像はAPKや公開リポジトリに収録せず、独自図解のみを追加。
+
+- 設定一覧を短く整理し、モード・時間・アイコン・自動復帰・外観・診断・情報を個別の画面に分離。ヘッダーに中央揃えタイトル、44dp円形戻るボタン。既存のLiquidDroidを戻るボタンと下部タブに利用。
+- 63×28dpのスイッチ、37×24dpの白い楕円ノブ、2dp内側余白。タップと横ドラッグ、押下時の形状変化、スプリングアニメーション、無効状態、RTL対応、Role.Switchを独自実装。Glasmioの公開測定値を参考にしたもので、本家スイッチソースやApple非公開実装の移植ではない。
+- 50dpのカプセル型開始/停止ボタン、押下時縮小。52dp最小行高、20dp左右余白、0.5dp区切り線、26dpの連続曲率風コーナー。画面遷移は250msスライドとフェード。スクロール状態を画面ごとに保持。
+- ナビゲーションヘッダーの実測高さに合わせてコンテンツ余白を調整。ホームの表示時間は直接時間設定へ移動。スイッチアニメーションの位置・伸びを描画範囲内に制限。
+- スイッチ寸法、ドラッグ範囲、確定位置のJVMテスト3件を追加。実際のタッチ挙動・画面遷移・描画性能・参考画像との一致度は実機で確認する。
+
+競合判定、通知送信、復帰、権限、保存設定、固定署名を変更しない。Inter、Lucide、Glasmioのトークン・文字スタイルとLiquidDroidの上流ソースを維持する。Appleの固有フォント・ロゴ・SF Symbols・壁紙は収録せず、完全なUIKitの再現を保証しない。
 
 ## 03 / 新しい表示モード
 
@@ -148,6 +165,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 12。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 13。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の初回CIは型名衝突で失敗、修正版のCIと実機受入は未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 08・09の実機受入、Alpha 09のCIは未確認。main への統合は検証後に判断する。

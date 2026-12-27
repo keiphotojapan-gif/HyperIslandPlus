@@ -14,6 +14,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -22,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -67,11 +75,19 @@ class MainActivity : ComponentActivity() {
                 val idleSettings by store.idleSettings.collectAsState(initial = IdleSettings())
                 val glass by store.liquidGlass.collectAsState(initial = false)
                 var page by rememberSaveable { mutableStateOf("home") }
+                var parent by rememberSaveable { mutableStateOf("settings") }
+                val pageState = rememberSaveableStateHolder()
+                fun openDetail(destination: String) {
+                    parent = if (page == "home") "home" else "settings"
+                    page = destination
+                }
                 var saving by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val snackbar = remember { SnackbarHostState() }
                 val density = LocalDensity.current
                 val backdrop = rememberRuneBackdrop()
+                var headerHeightPx by remember { mutableIntStateOf(0) }
+                val headerHeight = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } else 76.dp
                 var tabHeightPx by remember { mutableIntStateOf(0) }
                 val tabHeight = if (tabHeightPx > 0) with(density) { tabHeightPx.toDp() } else 94.dp
                 fun save(action: suspend () -> Unit) {
@@ -89,38 +105,53 @@ class MainActivity : ComponentActivity() {
                 val start = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }
                 val stop = { ProbeRuntime.stop(this@MainActivity) }
                 val refresh = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }
-                val navigateBack = { page = if (page == "settings") "home" else "settings" }
+                val navigateBack = { page = if (page == "settings") "home" else parent }
                 BackHandler(page != "home") { navigateBack() }
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
                     BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
                         val floating = maxHeight >= 320.dp && maxWidth >= 280.dp && density.fontScale <= 1.5f
                         val tabsVisible = page == "home" || page == "settings"
                         val showFloating = floating && tabsVisible
-                        val lens = glass && Build.VERSION.SDK_INT >= 31 && showFloating
+                        val lens = glass && Build.VERSION.SDK_INT >= 31 && (showFloating || !tabsVisible)
                         val source = if (lens) Modifier.runeSource(backdrop) else Modifier
                         Box(Modifier.fillMaxSize().then(source).background(MaterialTheme.colorScheme.background)) {
-                            key(page) {
+                            AnimatedContent(targetState = page, modifier = Modifier.fillMaxSize(),
+                                transitionSpec = {
+                                    val fromRoot = initialState == "home" || initialState == "settings"
+                                    val toRoot = targetState == "home" || targetState == "settings"
+                                    when {
+                                        fromRoot && !toRoot -> (slideInHorizontally(tween(250)) { it } + fadeIn(tween(180)))
+                                            .togetherWith(slideOutHorizontally(tween(250)) { -it / 4 } + fadeOut(tween(180)))
+                                        !fromRoot && toRoot -> (slideInHorizontally(tween(250)) { -it / 4 } + fadeIn(tween(180)))
+                                            .togetherWith(slideOutHorizontally(tween(250)) { it } + fadeOut(tween(180)))
+                                        else -> fadeIn(tween(180)).togetherWith(fadeOut(tween(150)))
+                                    }
+                                }, label = "iosNavigation") { destination ->
+                              pageState.SaveableStateProvider(destination) {
+                                val rootPage = destination == "home" || destination == "settings"
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                                     .padding(horizontal = 16.dp)
-                                    .padding(top = 14.dp, bottom = if (showFloating) tabHeight + 20.dp else 28.dp),
-                                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    if (tabsVisible && !floating) {
-                                        IosTabs(page, { page = it }, null, Modifier.fillMaxWidth())
+                                    .padding(top = if (rootPage) 14.dp else headerHeight + 12.dp,
+                                        bottom = if (rootPage && floating) tabHeight + 20.dp else 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                                    if (rootPage && !floating) {
+                                        IosTabs(destination, { page = it }, null, Modifier.fillMaxWidth())
                                     }
-                                    when (page) {
+                                    when (destination) {
                                         "home" -> HomePage(state, selectedMode, idleSettings, canStart, canStop,
-                                            start, stop, { page = "settings" }, { page = "diagnostics" })
-                                        "settings" -> SettingsPage(selectedMode, idleSettings, glass, editable, !saving,
+                                            start, stop, { openDetail("mode") }, { openDetail("duration") }, { openDetail("diagnostics") })
+                                        "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
+                                        "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
+                                            destination, selectedMode, idleSettings, glass, editable, !saving,
                                             { mode -> save { store.saveMode(mode) } },
                                             { duration -> save { store.saveIdleDuration(duration) } },
                                             { icon -> save { store.saveIdleIcon(icon) } },
                                             { enabled -> save { store.saveAutoResume(enabled) } },
-                                            { enabled -> save { store.saveLiquidGlass(enabled) } },
-                                            { page = "diagnostics" }, { page = "about" })
+                                            { enabled -> save { store.saveLiquidGlass(enabled) } })
                                         "diagnostics" -> DiagnosticsPage(
                                             state = state, listenerGranted = listenerGranted,
                                             observation = observation, identity = identity, packageName = packageName,
-                                            back = navigateBack, refresh = refresh,
+                                            refresh = refresh,
                                             appNotifications = {
                                                 if (Build.VERSION.SDK_INT >= 33 && state.capability?.notifications != true)
                                                     requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -132,11 +163,23 @@ class MainActivity : ComponentActivity() {
                                             record = { visible -> save { store.record(visible) } },
                                             clear = { save { store.clear() } }
                                         )
-                                        else -> AboutPage(identity?.versionName ?: "取得不可", navigateBack)
+                                        else -> AboutPage(identity?.versionName ?: "取得不可")
                                     }
                                 }
+                              }
                             }
                         }
+                        if (!tabsVisible) IosNavigationBar(
+                            title = when (page) {
+                                "mode" -> "表示モード"
+                                "duration" -> "表示時間"
+                                "icons" -> "アイコン"
+                                "recovery" -> "自動復帰"
+                                "appearance" -> "外観"
+                                "diagnostics" -> "通知・診断"
+                                else -> "このアプリについて"
+                            }, back = navigateBack, backdrop = if (lens) backdrop else null,
+                            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeightPx = it.height })
                         if (showFloating) IosTabs(page, { page = it }, if (lens) backdrop else null,
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { tabHeightPx = it.height }
                                 .padding(horizontal = 28.dp, vertical = 9.dp))
