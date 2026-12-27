@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.ContextWrapper
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ import jp.keiphoto.hyperisland.R
 import jp.keiphoto.hyperisland.ai.ChatNetworkException
 import jp.keiphoto.hyperisland.ai.GeminiClient
 import jp.keiphoto.hyperisland.ai.GeminiKeyVault
+import jp.keiphoto.hyperisland.ai.GeminiKeyFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import jp.keiphoto.hyperisland.core.AssistantCommand
@@ -72,13 +75,19 @@ fun FreeChatPage(
     val voice = remember { AssistantVoice(context.applicationContext) }
     val vault = remember { GeminiKeyVault(context.applicationContext) }
     var storedKey by remember { mutableStateOf("") }
+    var storedConsent by remember { mutableStateOf(false) }
+    var showConnection by remember { mutableStateOf(!popup) }
     var keyBusy by remember { mutableStateOf(false) }
     var keyLoaded by remember { mutableStateOf(!persistentKey) }
     LaunchedEffect(persistentKey) {
         if (persistentKey) {
             try {
-                val saved = withContext(Dispatchers.IO) { vault.load() }.orEmpty()
-                key = saved; storedKey = saved
+                val saved = withContext(Dispatchers.IO) { vault.loadCredential() }
+                key = saved?.key.orEmpty()
+                storedKey = key
+                storedConsent = saved?.consent == true
+                consent = storedConsent
+                if (storedConsent) showConnection = false
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = "保存したキーを読み込めません。再登録してください。" }
             finally { keyLoaded = true }
@@ -87,7 +96,6 @@ fun FreeChatPage(
     var speakReplies by remember { mutableStateOf(false) }
     var voiceConsent by remember { mutableStateOf(false) }
     var voiceConsentAccepted by remember { mutableStateOf(false) }
-    var showConnection by remember { mutableStateOf(!popup) }
     var confirmedProposal by remember { mutableStateOf<String?>(null) }
     var foreground by remember { mutableStateOf(true) }
     val activeNow by rememberUpdatedState(active)
@@ -102,7 +110,7 @@ fun FreeChatPage(
     LaunchedEffect(phase, voice.level) { onPhase(phase, voice.level) }
     LaunchedEffect(active, foreground) { voice.setForeground(active && foreground) }
     DisposableEffect(Unit) { onDispose { onPhase(IntelligencePhase.IDLE, 0f) } }
-    val compact = popup && keyLoaded && !keyBusy && FreeChat.validKey(key) && consent && !showConnection &&
+    val compact = popup && keyLoaded && !keyBusy && GeminiKeyFormat.isValid(key) && consent && !showConnection &&
         history.isEmpty() && proposal == null && phase == IntelligencePhase.IDLE && !busy &&
         error == null && voice.error == null
     LaunchedEffect(compact) { onPopupExpanded(!compact) }
@@ -136,8 +144,21 @@ fun FreeChatPage(
         onDispose { app.unregisterActivityLifecycleCallbacks(callbacks); voice.close() }
     }
 
+    fun updateKey(value: String) {
+        if (value.length > 256 || keyBusy || busy || !keyLoaded) return
+        val next = value.trim()
+        if (next == key) return
+        voice.stopSpeech()
+        key = next
+        consent = false
+        history = emptyList()
+        proposal = null
+        confirmedProposal = null
+        error = null
+    }
+
     fun send() {
-        if (keyBusy || !keyLoaded || busy || voice.listening || !activeNow || !foreground || !consent || !FreeChat.validKey(key) || draft.isBlank() || draft.length > FreeChat.MAX_INPUT) return
+        if (keyBusy || !keyLoaded || busy || voice.listening || !activeNow || !foreground || !consent || !GeminiKeyFormat.isValid(key) || draft.isBlank() || draft.length > FreeChat.MAX_INPUT) return
         val request = FreeChat.requestHistory(history, draft.trim())
         val requestKey = key
         voice.stopSpeech()
@@ -166,7 +187,7 @@ fun FreeChatPage(
     }
 
     fun startVoice() {
-        if (!activeNow || !foreground || busy || !consent || !FreeChat.validKey(key)) return
+        if (!activeNow || !foreground || keyBusy || !keyLoaded || busy || !consent || !GeminiKeyFormat.isValid(key)) return
         proposal = null
         confirmedProposal = null
         error = null
@@ -183,7 +204,7 @@ fun FreeChatPage(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Hyper Intelligence", style = if (popup) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = c.onBackground, maxLines = 1)
-            Text(if (consent && FreeChat.validKey(key)) "Gemini · 接続設定済み" else "Gemini · 初回設定",
+            Text(if (consent && GeminiKeyFormat.isValid(key)) "Gemini · 接続設定済み" else "Gemini · 初回設定",
                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (popup) IntelligenceOrb(phase, voice.level, Modifier.size(32.dp))
@@ -195,53 +216,85 @@ fun FreeChatPage(
     if (!compact) {
       Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
           verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    if (showConnection || !FreeChat.validKey(key) || !consent) {
+    if (showConnection || !GeminiKeyFormat.isValid(key) || !consent) {
     Surface(color = c.surface, contentColor = c.onSurface, shape = IosContinuousShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = key, onValueChange = {
-                if (it.length <= 256) { voice.stopSpeech(); key = it.trim(); consent = false; history = emptyList(); proposal = null; confirmedProposal = null; error = null }
-            }, enabled = keyLoaded && !keyBusy && !busy && !voice.listening, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            OutlinedTextField(value = key, onValueChange = { updateKey(it) }, enabled = keyLoaded && !keyBusy && !busy && !voice.listening, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 label = { Text("Gemini APIキー") }, modifier = Modifier.fillMaxWidth().testTag("free_chat_key"),
                 shape = IosContinuousShape(16.dp))
-            if (persistentKey) Row {
-                TextButton(enabled = keyLoaded && !keyBusy && !busy && !voice.listening && FreeChat.validKey(key) && key != storedKey, onClick = {
-                    val value = key; keyBusy = true
-                    scope.launch {
-                        try { withContext(Dispatchers.IO) { vault.save(value) }; storedKey = value; error = null }
-                        catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { error = "キーを保存できませんでした。" }
-                        finally { keyBusy = false }
-                    }
-                }) { Text("キーを保存") }
-                TextButton(enabled = keyLoaded && !keyBusy && !busy && !voice.listening, onClick = {
-                    keyBusy = true
-                    scope.launch {
-                        try { withContext(Dispatchers.IO) { vault.clear() }; key = ""; storedKey = ""; consent = false; history = emptyList(); proposal = null; confirmedProposal = null; voice.stopSpeech() }
-                        catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { error = "キーを削除できませんでした。" }
-                        finally { keyBusy = false }
-                    }
-                }) { Text("キーを削除") }
-            }
+            TextButton(enabled = keyLoaded && !keyBusy && !busy && !voice.listening && foreground, onClick = {
+                // Read clipboard only on this explicit foreground user action, never on launch.
+                val pasted = runCatching {
+                    val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+                    if (clip != null && clip.itemCount == 1) clip.getItemAt(0).text?.toString()?.trim() else null
+                }.getOrNull()
+                if (pasted != null && GeminiKeyFormat.isValid(pasted)) updateKey(pasted)
+                else error = "Gemini APIキーをコピーしてから貼り付けてください。"
+            }) { Text("キーを貼り付け") }
             TextButton(enabled = !busy, onClick = {
                 runCatching { uriHandler.openUri("https://aistudio.google.com/app/apikey") }
                     .onFailure { error = "ブラウザで aistudio.google.com/app/apikey を開いてください。" }
             }) { Text("無料APIキーを発行") }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = consent, enabled = !busy && !voice.listening, onCheckedChange = {
-                    consent = it
-                    if (!it) { voice.cancelRecognition(); voice.stopSpeech(); voice.clearError(); history = emptyList(); proposal = null; confirmedProposal = null; draft = ""; error = null }
+                Checkbox(checked = consent, enabled = keyLoaded && !keyBusy && !busy && !voice.listening, onCheckedChange = { approved ->
+                    consent = approved
+                    if (!approved) {
+                        voice.cancelRecognition(); voice.stopSpeech(); voice.clearError()
+                        history = emptyList(); proposal = null; confirmedProposal = null; draft = ""; error = null
+                        if (persistentKey && storedConsent && GeminiKeyFormat.isValid(storedKey)) {
+                            val saved = storedKey
+                            keyBusy = true
+                            scope.launch {
+                                try { withContext(Dispatchers.IO) { vault.save(saved, false) }; storedConsent = false }
+                                catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { error = "同意の保存を解除できませんでした。接続解除を選んでください。" }
+                                finally { keyBusy = false }
+                            }
+                        }
+                    }
                 }, modifier = Modifier.testTag("free_chat_consent"))
                 Text("課金なしのプロジェクトを使用し、入力と直近の会話をGoogle Geminiへ送信することに同意する。",
                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             }
-            Text("履歴は画面を離れると破棄します。キーは保存操作で暗号化保存できます。課金を無効にしたGoogleプロジェクトのみ使用してください。無料枠でも入力がサービス改善に使われる場合があります。個人情報は送信しないでください。",
+            Text("保存して開始すると、キーと送信同意を端末内に暗号化保存し、次回から入力不要になります。接続解除で取り消せます。会話は保存しません。課金を無効にしたプロジェクトのみ使用してください。無料枠でも入力がサービス改善に使われる場合があります。個人情報は送信しないでください。",
                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (persistentKey) {
+                IosActionButton("保存して開始", R.drawable.ic_ui_check,
+                    keyLoaded && !keyBusy && !busy && !voice.listening && consent && GeminiKeyFormat.isValid(key), true, {
+                        val value = key
+                        keyBusy = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { vault.save(value, true) }
+                                storedKey = value
+                                storedConsent = true
+                                error = null
+                                showConnection = false
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { error = "キーを保存できませんでした。" }
+                            finally { keyBusy = false }
+                        }
+                    }, Modifier.fillMaxWidth().testTag("gemini_save_start"))
+                TextButton(enabled = keyLoaded && !keyBusy && !busy && !voice.listening, onClick = {
+                    consent = false
+                    voice.cancelRecognition(); voice.stopSpeech(); voice.clearError()
+                    history = emptyList(); proposal = null; confirmedProposal = null; draft = ""
+                    keyBusy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { vault.clear() }
+                            key = ""; storedKey = ""; storedConsent = false; error = null; showConnection = true
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { error = "接続情報を削除できませんでした。" }
+                        finally { keyBusy = false }
+                    }
+                }) { Text("接続解除・キー削除") }
+            }
         }
     }
 
-        if (FreeChat.validKey(key) && consent) TextButton(onClick = { showConnection = false }) { Text("設定を閉じる") }
+        if (GeminiKeyFormat.isValid(key) && consent) TextButton(enabled = !keyBusy, onClick = { showConnection = false }) { Text("設定を閉じる") }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -326,11 +379,11 @@ fun FreeChatPage(
                 }
             })
           IconButton(onClick = { if (voiceConsentAccepted) startVoice() else voiceConsent = true },
-            enabled = active && !busy && !voice.listening && consent && FreeChat.validKey(key),
+            enabled = active && !busy && !voice.listening && consent && GeminiKeyFormat.isValid(key),
             modifier = Modifier.size(48.dp).background(c.surfaceVariant, CircleShape).testTag("free_chat_mic")) {
             Icon(painterResource(R.drawable.ic_ui_mic), contentDescription = "音声入力")
           }
-          val canSend = keyLoaded && !keyBusy && active && !busy && !voice.listening && consent && FreeChat.validKey(key) && draft.isNotBlank()
+          val canSend = keyLoaded && !keyBusy && active && !busy && !voice.listening && consent && GeminiKeyFormat.isValid(key) && draft.isNotBlank()
           IconButton(onClick = { send() }, enabled = canSend,
             modifier = Modifier.size(48.dp).background(if (canSend) c.onSurface else c.surfaceVariant, CircleShape).testTag("free_chat_send")) {
             Icon(painterResource(R.drawable.ic_ui_send), contentDescription = "送信",

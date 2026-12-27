@@ -16,7 +16,7 @@ import org.junit.Test
 /** Uses an injected fake, never network or a real API key. */
 class FreeChatUiTest {
     @get:Rule val compose = createComposeRule()
-    private val fakeKey = "sk-or-v1-" + "a".repeat(64)
+    private val fakeKey = "AQ." + "a".repeat(48)
     private fun send() = compose.onNodeWithTag("free_chat_send")
 
     @Test fun explicitConsentAndValidKeyAreRequiredBeforeAnyRequest() {

@@ -70,7 +70,7 @@ object GeminiProtocol {
  * Billing tier is controlled by the user's Google project, not this API. */
 object GeminiClient {
     suspend fun complete(key: String, messages: List<ChatMessage>): ChatAnswer = withContext(Dispatchers.IO) {
-        require(FreeChat.validKey(key))
+        require(GeminiKeyFormat.isValid(key))
         val payload = GeminiProtocol.request(messages).toString().toByteArray(Charsets.UTF_8)
         val c = URL(GeminiProtocol.ENDPOINT).openConnection() as HttpsURLConnection
         try {

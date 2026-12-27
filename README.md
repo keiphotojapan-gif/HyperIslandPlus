@@ -1,4 +1,4 @@
-# Hyper Island+ · M3 Alpha 04 / Gemini Popup
+# Hyper Island+ · M3 Alpha 06 / Gemini Quick Setup
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -23,7 +23,10 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M2 Alpha 02 | Live Profiles：表示設定を3件保存・呼び出し | 固定署名CI成功、UI 17/18合格、実機確認待ち |
 | M3 Alpha 01 | Hyper Intelligence：音声入力・端末内操作アシスタント | 署名CI・UI検証合格、実機確認待ち |
 | M3 Alpha 02 | OpenRouter無料モデルによる生成AIチャット | 署名CI・UI検証合格、実通信未確認 |
-| M3 Alpha 03 | Siri風発光・音声認識・読み上げ・固定入力欄 | 実装、CI・実機未確認 |
+| M3 Alpha 03 | Siri風発光・音声認識・読み上げ・固定入力欄 | 署名CI・UI検証合格 |
+| M3 Alpha 04 | Geminiポップアップ | DisplayMode衝突、Alpha 05で修正 |
+| M3 Alpha 05 | 通知起動・動的ポップアップ | 署名CI・UI検証合格 |
+| M3 Alpha 06 | 初回登録・認証キー対応 | 実装、CI未確認 |
 | M4 | 対応する高度な端末統合 | 計画 |
 
 ## 02 / 取得・更新
@@ -185,6 +188,19 @@ Alpha 03の署名CIとUI検証は合格。[署名APK](https://github.com/keiphot
 
 AIと会話から透明な前景Activityを起動し、画面上部の黒い角丸パネル内で入力・音声認識・回答・操作確認を完結させる。純正Focus通知の描画領域を拡張する機能ではなく、Androidの通常Activityであり、他アプリに対する常駐オーバーレイは使わない。Gemini 3.5 Flash-Lite固定のgenerateContentを使用し、有料モデルへのフォールバックや検索ツールは使用しない。課金設定は利用者のGoogleプロジェクトに依存するため課金無効のプロジェクトが必要。キーは初回保存時にAndroid KeystoreのAES-GCMで暗号化し、削除可能。会話は画面内メモリ。端末の写真・連絡先・メッセージの取得は未実装。既存の競合判定と実行制限を維持。実通信・CI・端末上の表示は未確認。
 
+## M3 Alpha 05 / Island Launch
+
+[署名APK（Code 21）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52105566613/artifacts/17974158906) / [UI検証](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52105566583) はともに合格。Alpha 04で発生したMaterial3のDisplayModeとの衝突は明示importで解消。Always-Onの通知タップ先をポップアップへ変更し、待機時148dp、拡大時最大620dpの状態連動アニメーションと型付き操作カードを追加。既存競合判定、表示期限、署名、Standardは保持。純正アイランドのタップ実機挙動とGemini実通信は未確認。
+
+## M3 Alpha 06 / Gemini Quick Setup
+
+![初回登録と次回起動](docs/images/gemini-quick-setup.svg)
+
+Google AI Studioの現行 AQ. 形式の認証キーおよび従来の AIza 形式を受け付ける構文検証をGemini専用に追加。従来OpenRouter用の入力検証がドットを拒否していた問題を修正。実際の認証はGoogleが行う。キーはコピーし、明示的な「キーを貼り付け」操作または通常の貼り付けで入力する。無料枠プロジェクトと送信への同意後、「保存して開始」を押すと同意とキーをAES-GCMで暗号化保存。次回は読み込んで接続設定を省略する。従来保存済みのキーは同意を再確認する。接続解除でキーと同意を削除できる。未同意・未保存・読込失敗時は通常の設定へ。自動リクエストは送らず、既存の明示操作でのみ送信する。キーや会話は公開ソース・APK・ログに埋め込まない。利用者のキーは利用・公開せず、テストは架空の文字列のみ。追加権限なし。生成AI利用は課金が有効でないプロジェクトを利用者が選択する必要がある。
+
+参考: https://aistudio.google.com/docs/api-key
+Alpha 06 (Code 22) の署名成果物は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の成功後に取得する。CIおよび実通信は未確認。
+
 ## 03 / 新しい表示モード
 
 ![表示モード比較](docs/images/display-modes.svg)
@@ -253,6 +269,6 @@ bash scripts/verify-ios-assets.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 20。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 22。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
 過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜07のCIは合格。Alpha 07の利用者画像でアプリ起動と表示要求を確認。完全な実機受入は未確認。Alpha 08の修正版CIは合格。Alpha 09の署名CIとUIテスト9件は合格、利用者画像で画面表示確認。Alpha 10の署名CIは合格、UIテストはKVM準備で停止。M2 Alpha 01/02の署名CIは合格。Alpha 02のUIは17/18合格、実機受入は未確認。M3 Alpha 01の署名CI・UI検証は合格。M3 Alpha 02の署名CI・UI検証は合格、実通信・実機受入は未確認。M3 Alpha 03のCI・実機受入は未確認。main への統合は検証後に判断する。

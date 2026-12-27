@@ -166,3 +166,6 @@ Alpha 02 signed build 52086450360 and UI verification 52086450490 succeeded; art
 
 ## M3 Alpha 04
 Alpha 03 signed build and UI verification passed. Code 20: Gemini fixed-model transport, encrypted user key vault, translucent foreground popup and explicit in-panel confirmation. Billing disabled project required; API does not enforce account tier. Pending CI, device layout, key restore/delete, microphone/TTS, actual Gemini request and native Focus regression.
+
+## M3 Alpha 05 / 06
+Alpha 05 signed build 52105566613 and UI run 52105566583 succeeded; artifact 17974158906. Alpha 06 uses a Gemini-specific syntax validator for AQ. and AIza, explicit clipboard paste, AES-GCM-encrypted credential plus opt-in consent, restore on subsequent sessions, and disconnect. Existing encrypted raw keys migrate with consent=false. Fake-key tests cover accepted and rejected formats, persisted consent and revocation; no real key is used. Pending CI, physical restore, live Gemini API, HyperOS notification tap. Billing-disabled project required. No conflict policy changes.
