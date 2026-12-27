@@ -10,8 +10,8 @@ android {
         applicationId = "jp.keiphoto.hyperisland"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1-m0"
+        versionCode = 5
+        versionName = "0.1.0-m1-alpha01"
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

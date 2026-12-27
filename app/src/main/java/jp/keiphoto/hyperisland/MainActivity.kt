@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.core.Conflict
+import jp.keiphoto.hyperisland.core.DisplayMode
 import jp.keiphoto.hyperisland.core.Decision
 import jp.keiphoto.hyperisland.core.FocusAccess
 import jp.keiphoto.hyperisland.island.ProbeRuntime
@@ -48,6 +49,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF8FA8FF), background = Color(0xFF101114), surface = Color(0xFF181A20)) else lightColorScheme(primary = Color(0xFF2850E8), background = Color(0xFFF5F6FA), surface = Color.White)) {
                 val state by ProbeRuntime.state.collectAsState()
                 val observation by store.observation.collectAsState(initial = "読み込み中")
+                val selectedMode by store.displayMode.collectAsState(initial = DisplayMode.STANDARD)
+                var savingMode by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 var error by remember { mutableStateOf<String?>(null) }
                 val snack = remember { SnackbarHostState() }
@@ -56,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("HYPER  /  DEVELOPMENT", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text("Hyper Island+", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
-                        Text("M0 · 純正アイランド技術検証", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text("M1 · 純正待機表示の開発版", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Surface(color = Color(0xFF10131B), shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Canvas(Modifier.fillMaxWidth().height(80.dp)) {
@@ -81,22 +84,55 @@ class MainActivity : ComponentActivity() {
                             Detail("競合候補", when(state.conflict) { Conflict.CLEAR -> "観測範囲でなし"; Conflict.RESERVED -> "あり（純正優先）"; Conflict.UNKNOWN -> "不明" })
                             Text("通知の本文・送信者・楽曲名などは保存しません。純正アイランドの実描画を直接検出する機能ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedButton(onClick = { if (Build.VERSION.SDK_INT >= 33 && state.capability?.notifications != true) requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("アプリ通知の設定") }
-                            OutlinedButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("通知アクセスを設定") }
+                            if (!state.connected) {
+                                OutlinedButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("通知アクセスを設定") }
+                                Text("Androidが制限付き設定を表示する場合は、アプリ情報から自分で許可してください。既に接続済みの場合は再設定不要です。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("アプリ情報を開く") }
+                            }
                             TextButton(onClick = { openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }) { Text("Focus通知・チャンネルの設定を確認") }
                         }
-                        Section("02  純正表示テスト") {
+                        Section("02  表示モード") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DisplayMode.entries.forEach { mode ->
+                                    OutlinedCard(onClick = {
+                                        savingMode = true
+                                        scope.launch {
+                                            try { store.saveMode(mode) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
+                                        }
+                                    }, enabled = !state.running && !state.refreshPending && !savingMode, modifier = Modifier.weight(1f),
+                                        border = androidx.compose.foundation.BorderStroke(if (selectedMode == mode) 2.dp else 1.dp, if (selectedMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                                                val w = size.width * .64f; val h = 68.dp.toPx()
+                                                val x = (size.width-w)/2; val y = (size.height-h)/2
+                                                drawRoundRect(Color(0xFF344B7D), Offset(x,y), Size(w,h), CornerRadius(12.dp.toPx()))
+                                                if (mode == DisplayMode.ALWAYS_ON) {
+                                                    val pill = w * .70f
+                                                    drawRoundRect(Color.Black, Offset((size.width-pill)/2,y+5.dp.toPx()), Size(pill,12.dp.toPx()), CornerRadius(6.dp.toPx()))
+                                                }
+                                                drawCircle(Color.Black, 3.dp.toPx(), Offset(size.width/2,y+11.dp.toPx()))
+                                            }
+                                            Text(if (mode == DisplayMode.STANDARD) "Standard" else "Always-On", fontWeight = FontWeight.SemiBold, color = if (selectedMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                            Text(if (mode == DisplayMode.STANDARD) "60秒" else "10分試験", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                            Text("Always-Onは期限付きの試験です。初期版と同じ競合判定・停止処理を使用し、終了後は自動再投稿しません。", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Section("03  純正表示テスト") {
                             Text(state.decision?.label() ?: "端末状態を確認してください", fontWeight = FontWeight.Medium)
                             Text(state.status, style = MaterialTheme.typography.bodyMedium)
                             if (state.running) {
                                 Text("${state.secondsRemaining} 秒", fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                                LinearProgressIndicator(progress = { state.secondsRemaining / 60f }, modifier = Modifier.fillMaxWidth())
+                                LinearProgressIndicator(progress = { (state.secondsRemaining.toFloat() / state.mode.seconds).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                             }
-                            Button(onClick = { ProbeRuntime.start(this@MainActivity) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending, modifier = Modifier.fillMaxWidth()) { Text("60秒の純正表示テストを開始") }
+                            Button(onClick = { ProbeRuntime.start(this@MainActivity, selectedMode) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（10分試験）") }
                             OutlinedButton(onClick = { ProbeRuntime.stop(this@MainActivity) }, enabled = state.running || state.refreshPending, modifier = Modifier.fillMaxWidth()) { Text("停止") }
                             TextButton(onClick = { ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
                             Text("送信後にホームへ戻り、パンチホール付近を確認。音楽再生などを開始した場合は、検知できた競合に限り自アプリの通知を停止します。自動再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Section("03  実機観測結果") {
+                        Section("04  実機観測結果") {
                             Text(observation, style = MaterialTheme.typography.bodyMedium)
                             Text("通知送信と純正描画は別です。実際に見えた結果だけを記録してください。", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,8 +141,8 @@ class MainActivity : ComponentActivity() {
                             }
                             TextButton(onClick = { scope.launch { runCatching { store.clear() }.onFailure { error = "消去できませんでした" } } }) { Text("観測結果を消去") }
                         }
-                        Text("M1：Standard / Always-On、復帰制御はM0実機合格後に実装。AI・オーバーレイ・特権化はこの版に含みません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.0.1-m0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("M1 開発版：表示時間の延長のみを検証。自動復帰・永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha01", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -114,7 +150,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); ProbeRuntime.refresh(this) }
     private fun openSettings(action: String) {
-        val intent = Intent(action).apply { if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }
+        val intent = Intent(action).apply { if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) putExtra(Settings.EXTRA_APP_PACKAGE, packageName); if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) data = Uri.parse("package:$packageName") }
         runCatching { startActivity(intent) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
     }
 }

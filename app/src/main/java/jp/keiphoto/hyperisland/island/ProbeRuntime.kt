@@ -27,6 +27,7 @@ object ProbeRuntime {
         val screenAvailable: Boolean = false,
         val decision: Decision? = null,
         val running: Boolean = false,
+        val mode: DisplayMode = DisplayMode.STANDARD,
         val secondsRemaining: Int = 0,
         val status: String = "未実行",
         val refreshPending: Boolean = false,
@@ -49,15 +50,15 @@ object ProbeRuntime {
             val elapsed = SystemClock.elapsedRealtime() - started
             val s = mutable.value
             val decision = s.decision ?: Decision.NATIVE_UNKNOWN
-            if (!ProbePolicy.canContinue(decision, elapsed, false)) {
-                finish(ctx, if (decision == Decision.READY) "60秒のテスト終了" else "純正優先でテストを中止：${decision.label()}")
+            if (!s.mode.canContinue(decision, elapsed, false)) {
+                finish(ctx, if (decision == Decision.READY) "表示試験の期限終了" else "純正優先でテストを中止：${decision.label()}")
                 return
             }
             if (!runCatching { FocusNotificationEngine(ctx).hasOwnNotification() }.getOrDefault(false)) {
                 finish(ctx, "通知が消去されたため終了")
                 return
             }
-            mutable.value = s.copy(secondsRemaining = ((ProbePolicy.DURATION_SECONDS * 1000L - elapsed + 999) / 1000).toInt())
+            mutable.value = s.copy(secondsRemaining = ((s.mode.seconds * 1000L - elapsed + 999) / 1000).toInt())
             if (SystemClock.elapsedRealtime() - lastProbePermissionCheck >= 5000L && !s.refreshPending) {
                 lastProbePermissionCheck = SystemClock.elapsedRealtime()
                 refresh(ctx)
@@ -111,7 +112,7 @@ object ProbeRuntime {
             if (startTime != null && mutable.value.decision != Decision.READY) finish(ctx, "権限または競合状態の変化により停止")
         }
     }
-    fun start(context: Context) {
+    fun start(context: Context, mode: DisplayMode = DisplayMode.STANDARD) {
         if (startTime != null || mutable.value.refreshPending) return
         initialize(context)
         val ctx = context.applicationContext
@@ -128,10 +129,10 @@ object ProbeRuntime {
                 return@launch
             }
             try {
-                FocusNotificationEngine(ctx).post()
+                FocusNotificationEngine(ctx).post(mode)
                 startTime = SystemClock.elapsedRealtime()
                 lastProbePermissionCheck = SystemClock.elapsedRealtime()
-                mutable.value = mutable.value.copy(running = true, secondsRemaining = ProbePolicy.DURATION_SECONDS, status = "OSへ通知を送信済み。アイランドを目視確認してください。", canRecordResult = true)
+                mutable.value = mutable.value.copy(running = true, mode = mode, secondsRemaining = mode.seconds, status = "OSへ通知を送信済み。アイランドを目視確認してください。", canRecordResult = true)
                 main.postDelayed(ticker, 1000)
             } catch (_: Exception) {
                 finish(ctx, "通知送信失敗。権限・端末設定を確認してください。")

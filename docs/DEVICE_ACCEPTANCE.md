@@ -29,3 +29,17 @@ M0-03 の実機目視成功と拒否・停止テストが M1 着手のゲート�
 ## 診断の範囲
 
 OS が描く島の画面状態は取得していない。通知のカテゴリ/Focus拡張/一部の既知システムパッケージの進行中通知/AudioManager/MediaSession の観測から競合を推定する。通知の存在だけで音楽再生とは判定しない。画面録画、認証、テザリング等の全機種完全検知を保証しないため、M1 の実機検証で対象を拡張する。許可状態が不明なときは表示しない。
+
+## M1 Alpha 01 regression and update acceptance
+
+2026-12-27: restored M0 TEST observed on home screen. M1 checks are pending.
+
+| Test | Acceptance |
+|---|---|
+| M1-01 | Standard matches v0.0.1 on home screen |
+| M1-02 | Always-On submits finite 600s request; record actual OS display time |
+| M1-03 | Initial conflict and cancellation behavior unchanged |
+| M1-04 | Mode preference persists, no automatic repost |
+| M1-05 | Fixed certificate matches across two signed builds |
+| M1-06 | In-place update succeeds; notification access and saved settings checked |
+| M1-07 | No automatic bypass of restricted settings |
