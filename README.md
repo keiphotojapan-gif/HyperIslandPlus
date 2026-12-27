@@ -6,7 +6,7 @@
 
 **HyperOS の純正 Hyper Island を優先する、独立した Android システム拡張プロジェクト。**
 
-現在は **M0 / 0.0.3-m0（残存メディア通知の誤判定修正版・CI再検証対象）**。Kotlin / Jetpack Compose で構築し、HyperBridge は連携技術の参考にのみ使用しています。UI・アイコン・パッケージ識別子は独自です。Xiaomi の公式アプリや特権システムアプリではありません。
+現在は **M0 / 0.0.4-m0（初期競合判定への復元版）**。Kotlin / Jetpack Compose で構築し、HyperBridge は連携技術の参考にのみ使用しています。UI・アイコン・パッケージ識別子は独自です。Xiaomi の公式アプリや特権システムアプリではありません。
 
 [![Android M0 verification](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/workflows/android.yml/badge.svg?branch=develop%2Fm0)](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions)
 
@@ -14,7 +14,7 @@
 
 ![開発ロードマップ](docs/images/roadmap.svg)
 
-**M0 初版の純正描画は実機で成功。v0.0.2 で残存カードによる表示不能を確認したため、再生状態と残存通知を分離する修正を実施。**
+**M0 初版は実機で純正描画に成功。v0.0.2 / v0.0.3 で表示不能が続いたとの報告を受け、実機で成功した初版の競合判定・試験ランタイムに復元。復元版のCIと実機は未確認。**
 
 - [x] Kotlin コア・権限判定・競合判定の実装
 - [x] Compose 診断画面・独自 Vector Drawable・システムのライト／ダーク連動
@@ -22,12 +22,12 @@
 - [x] DataStore による目視観測結果の保存
 - [x] GitHub Actions の SDK 設定修正、単体テスト、Lint、Debug APK の生成
 - [x] Xiaomi 実機で純正 Hyper Island 表示を確認（初版）
-- [ ] タイムアウトと競合改善版の実機再検証
+- [ ] タイムアウトと初期判定復元版の実機再検証
 - [ ] 純正イベントとの競合・権限拒否・停止などの実機受入
 - [ ] M1 の Standard / Always-On・安全な復帰制御
 - [ ] M2 の独自拡張、M3 / M4 の AI・モーション・高度統合
 
-確認済みビルド: [Actions #52053084797](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797)（2026-12-27、コミット `1b4a94c`）。`:core:island:test`・`:app:lintDebug`・`:app:assembleDebug` が成功し、APK と検証レポートのアップロードも完了。初版については実機でも純正描画を確認しました。v0.0.2 の CI も [成功](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52054912261) しましたが、実機で残存通知による表示不能が確認されました。v0.0.3 の CI・実機結果は別途確認が必要です。
+確認済みビルド: [Actions #52053084797](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797)（2026-12-27、コミット `1b4a94c`）。`:core:island:test`・`:app:lintDebug`・`:app:assembleDebug` が成功し、APK と検証レポートのアップロードも完了。初版については実機でも純正描画を確認しました。v0.0.2 の CI も [成功](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52054912261) しましたが、実機で残存通知による表示不能が確認されました。v0.0.3 の [CI も成功](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52055934328) しましたが、表示不能が続くと報告されました。v0.0.4 の CI・実機結果は未確認です。
 
 ## 実機観測と競合改善
 
@@ -35,15 +35,15 @@
 
 2026-12-27、Android 16 / API 36、Focus protocol 3、Focus許可・通知アクセス有効のXiaomi端末で、ホーム画面に TEST が表示された。音楽用アイランドとの並列表示も観測されたため、排他制御の完全合格とはしない。停止記録は確認できたが、停止までの時間と原因は未確定。
 
-v0.0.2 ではメディア通知の存在だけでも予約状態にし、音楽を閉じた後も開始できない問題を実機で確認した。v0.0.3 では、音声再生・再生中のセッション・明示的な他の Focus 通知を優先し、停止・一時停止のセッションや残存カードだけの場合は3秒の猶予後に競合候補から外す。さらに2秒の安定確認を経て手動試験を許可する。猶予中の再生再開は猶予をリセットする。状態が不明なセッションでは安全側に停止する。
+v0.0.2 と v0.0.3 で追加した残存メディアカード判定、250ms の監視、追加の音声・再生コールバック、3秒・2秒の待機条件を取り消す。v0.0.1 の `IslandListener.kt`、`ProbeRuntime.kt`、コア判定および通知送信コードをそのまま使用し、最初に実機表示できた挙動へ戻す。後続の独自メディアポリシーとそのテストは現行版から取り除くが、Git の履歴に保持する。初版コアの単体テストと CI は維持する。
 
-![メディア競合判定の新仕様](docs/images/media-conflict-policy.svg)
+![初期競合判定の復元](docs/images/media-conflict-policy.svg)
 
-通知・セッションの状態を利用した推定であり、HyperOS が描画中の島を直接取得していない。停止したメディアの島が長く残る端末では重複の可能性があり、実機再検証が必要。通知の削除や改変は行わず、試験は自動再投稿しない。
+初版と同じく、再生中のセッション、通話・ナビゲーション・アラーム等の通知、他の Focus 通知などを観測する。一般のメディア通知が残っているだけでは競合にしない。一時停止・停止状態は単独では予約扱いしない。観測不能時は安全側に停止する。試験中は1秒間隔で再判定し、他のアプリの通知を削除・改変しない。純正の実描画を直接取得できないため、初版で観測された一時的な並列表示の可能性は残る。競合防止を完全に無効にしたものではない。
 
 ## 02 / APK を試す
 
-**v0.0.3 の APK は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) の最新成功ビルドで取得する（コミット・バージョンを確認）。** 旧 v0.0.2 は [こちら](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52054912261/artifacts/17953209151) にあるが、残存通知による不具合が確認されているため再テストには v0.0.3 を使用する。
+**v0.0.4 の APK は [開発ブランチの Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) で v0.0.4 のコミットに対応する成功ビルドから取得する。** 古い成功ビルドを誤ってインストールしないようにバージョンを確認する。別のデバッグ署名で上書きできない場合は、観測結果が消えることを理解した上で旧版をアンインストールしてから導入する。
 
 [初版の実機検証用 APK アーティファクト](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797/artifacts/17953192602)（ZIP、約 8.45 MB）
 
@@ -144,6 +144,8 @@ HyperBridge（Apache-2.0）は公開資料・設計の参考であり、今回�
 ## 08 / 開発記録と README 更新ルール
 
 開発のたびに README の機能説明、ロードマップ、システム図、UI 図、最新 CI 結果、APK の取得方法、未検証事項を更新する。図が実装・仕様変更と矛盾しないようにする。実機スクリーンショットと設計図は明示的に区別し、成功していない処理を完了扱いしない。
+
+**2026-12-27（v0.0.4 復元）** — 表示不能が続くとの報告に基づき、実機で表示できた v0.0.1 の競合判定・試験ランタイムをバイト単位で復元。SDK環境修正、権限確認、診断画面、通知ペイロード、独自アイコンは維持。新しいバージョン番号で再ビルド。実機検証前に M1 を混ぜない。
 
 **2026-12-27（v0.0.2 再観測後）** — 音楽終了後の残存カードによって開始ボタンが無効になる問題を確認。v0.0.3 で再生状態と残存通知を区別し、3秒の猶予＋2秒の安定確認、自動再判定、回帰テストを追加。ビルド・実機確認は別工程。
 
