@@ -4,5 +4,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-kotlinc core/island/src/main/kotlin/jp/keiphoto/hyperisland/core/IslandCoordinator.kt scripts/CoreSmoke.kt -include-runtime -d "$TMP/core-smoke.jar"
+kotlinc core/island/src/main/kotlin/jp/keiphoto/hyperisland/core/IslandCoordinator.kt core/island/src/main/kotlin/jp/keiphoto/hyperisland/core/NativeConflictGuard.kt scripts/CoreSmoke.kt -include-runtime -d "$TMP/core-smoke.jar"
 java -jar "$TMP/core-smoke.jar"

@@ -24,6 +24,7 @@ object ProbeRuntime {
         val capability: CapabilityProfile? = null,
         val connected: Boolean = false,
         val conflict: Conflict = Conflict.UNKNOWN,
+        val conflictReason: ConflictReason = ConflictReason.OBSERVATION_UNAVAILABLE,
         val screenAvailable: Boolean = false,
         val decision: Decision? = null,
         val running: Boolean = false,
@@ -62,7 +63,7 @@ object ProbeRuntime {
                 lastProbePermissionCheck = SystemClock.elapsedRealtime()
                 refresh(ctx)
             }
-            main.postDelayed(this, 1000)
+            main.postDelayed(this, 250)
         }
     }
     fun initialize(context: Context) {
@@ -132,7 +133,7 @@ object ProbeRuntime {
                 startTime = SystemClock.elapsedRealtime()
                 lastProbePermissionCheck = SystemClock.elapsedRealtime()
                 mutable.value = mutable.value.copy(running = true, secondsRemaining = ProbePolicy.DURATION_SECONDS, status = "OSへ通知を送信済み。アイランドを目視確認してください。", canRecordResult = true)
-                main.postDelayed(ticker, 1000)
+                main.postDelayed(ticker, 250)
             } catch (_: Exception) {
                 finish(ctx, "通知送信失敗。権限・端末設定を確認してください。")
             }
@@ -153,14 +154,15 @@ object ProbeRuntime {
     private fun evaluate(context: Context) {
         val previous = mutable.value
         val observer = listener
-        val conflict = observer?.observe() ?: Conflict.UNKNOWN
+        val report = observer?.observe() ?: ConflictReport.unknown()
+        val conflict = report.conflict
         val screen = runCatching { requireNotNull(context.getSystemService(PowerManager::class.java)).isInteractive && !requireNotNull(context.getSystemService(KeyguardManager::class.java)).isKeyguardLocked }.getOrDefault(false)
         val cap = previous.capability?.let {
             val nm = requireNotNull(context.getSystemService(NotificationManager::class.java))
             it.copy(notifications = nm.areNotificationsEnabled() && nm.getNotificationChannel(FocusNotificationEngine.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
         }
         val decision = cap?.let { IslandCoordinator.decide(IslandInputs(it, observer != null, conflict, screen)) }
-        mutable.value = previous.copy(capability = cap, connected = observer != null, conflict = conflict, screenAvailable = screen, decision = decision)
+        mutable.value = previous.copy(capability = cap, connected = observer != null, conflict = conflict, conflictReason = report.reason, screenAvailable = screen, decision = decision)
     }
 }
 fun Decision.label(): String = when (this) {

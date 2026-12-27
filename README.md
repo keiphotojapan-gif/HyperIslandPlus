@@ -6,7 +6,7 @@
 
 **HyperOS の純正 Hyper Island を優先する、独立した Android システム拡張プロジェクト。**
 
-現在は **M0 / 0.0.1-m0（実機技術検証版）**。Kotlin / Jetpack Compose で構築し、HyperBridge は連携技術の参考にのみ使用しています。UI・アイコン・パッケージ識別子は独自です。Xiaomi の公式アプリや特権システムアプリではありません。
+現在は **M0 / 0.0.2-m0（競合改善版・CI再検証対象）**。Kotlin / Jetpack Compose で構築し、HyperBridge は連携技術の参考にのみ使用しています。UI・アイコン・パッケージ識別子は独自です。Xiaomi の公式アプリや特権システムアプリではありません。
 
 [![Android M0 verification](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/workflows/android.yml/badge.svg?branch=develop%2Fm0)](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions)
 
@@ -14,23 +14,32 @@
 
 ![開発ロードマップ](docs/images/roadmap.svg)
 
-**M0 の CI ビルドは成功。次の受入工程は対応端末での純正描画確認です。**
+**M0 初版の純正描画は実機で成功。音楽との一時的な並列表示を確認したため、競合改善版を開発中。**
 
 - [x] Kotlin コア・権限判定・競合判定の実装
 - [x] Compose 診断画面・独自 Vector Drawable・システムのライト／ダーク連動
 - [x] Xiaomi Focus Notification の有限試験・停止処理
 - [x] DataStore による目視観測結果の保存
 - [x] GitHub Actions の SDK 設定修正、単体テスト、Lint、Debug APK の生成
-- [ ] Xiaomi / Redmi / POCO 実機での純正 Hyper Island 表示とタイムアウト確認
+- [x] Xiaomi 実機で純正 Hyper Island 表示を確認（初版）
+- [ ] タイムアウトと競合改善版の実機再検証
 - [ ] 純正イベントとの競合・権限拒否・停止などの実機受入
 - [ ] M1 の Standard / Always-On・安全な復帰制御
 - [ ] M2 の独自拡張、M3 / M4 の AI・モーション・高度統合
 
-確認済みビルド: [Actions #52053084797](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797)（2026-12-27、コミット `1b4a94c`）。`:core:island:test`・`:app:lintDebug`・`:app:assembleDebug` が成功し、APK と検証レポートのアップロードも完了。これはコンパイル／自動テストの結果であり、実機での純正描画は未確認です。
+確認済みビルド: [Actions #52053084797](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797)（2026-12-27、コミット `1b4a94c`）。`:core:island:test`・`:app:lintDebug`・`:app:assembleDebug` が成功し、APK と検証レポートのアップロードも完了。初版については実機でも純正描画を確認しました。改善版のCI・実機結果は別途確認が必要です。
+
+## 実機観測と競合改善
+
+![実機観測の図解](docs/images/device-observation.svg)
+
+2026-12-27、Android 16 / API 36、Focus protocol 3、Focus許可・通知アクセス有効のXiaomi端末で、ホーム画面に TEST が表示された。音楽用アイランドとの並列表示も観測されたため、排他制御の完全合格とはしない。停止記録は確認できたが、停止までの時間と原因は未確定。
+
+改善版では音声再生、メディア通知、残存セッションを保守的に予約扱いし、再生状態のコールバックと試験中250ms間隔の再判定を追加する。競合信号消失後も2秒の安定確認を行う。純正の実描画は直接取得できず、一時的な競合を完全に防げる保証はない。診断画面では現在の判定と前回処理の履歴を区別する。
 
 ## 02 / APK を試す
 
-[実機検証用 APK アーティファクト](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797/artifacts/17953192602)（ZIP、約 8.45 MB）
+[初版の実機検証用 APK アーティファクト](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797/artifacts/17953192602)（ZIP、約 8.45 MB）
 
 [検証レポート](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52053084797/artifacts/17953576636) · [最新の Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions) · [実機検証票](docs/DEVICE_ACCEPTANCE.md)
 
@@ -129,5 +138,7 @@ HyperBridge（Apache-2.0）は公開資料・設計の参考であり、今回�
 ## 08 / 開発記録と README 更新ルール
 
 開発のたびに README の機能説明、ロードマップ、システム図、UI 図、最新 CI 結果、APK の取得方法、未検証事項を更新する。図が実装・仕様変更と矛盾しないようにする。実機スクリーンショットと設計図は明示的に区別し、成功していない処理を完了扱いしない。
+
+**2026-12-27（実機観測後）** — 初版の純正描画成功、音楽との並列表示を確認。競合判定強化・診断理由・安定待ち・追加単体テストを実装。改善版のビルドと再受入は未確定。
 
 **2026-12-27** — M0 ソース登録。SDK 設定の不具合（旧 `tools` パッケージ、次いで `sdkmanager` が PATH にない問題）を修正し Ubuntu 24.04 に固定。CI 成功、APK 生成済み。実機受入を次のゲートとして設定。README の図解・検証記録・APK 手順を追加。
