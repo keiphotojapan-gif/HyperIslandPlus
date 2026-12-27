@@ -54,3 +54,9 @@ Alpha 01 CI passed (run 52058749741); persistent signing was not configured and 
 | M1-09 | Existing notification access grant is distinguished from live listener connection |
 | M1-10 | No signed artifact unless pinned certificate verification succeeds |
 | M1-11 | Signing setup never silently overwrites an existing remote key |
+
+## Alpha 02 CI and signing follow-up
+
+- Run 52060200767 (fa7625a): initial frozen-core hashes, JVM tests, both lint variants and APK builds passed. Persistent signing was not configured in that run. No signed-update artifact was published.
+- Owner subsequently reported completing signing setup. A new push rechecks signing without changing application features or version.
+- Signed publication additionally checks exactly one signer, certificate pin, zip alignment and package identity, and includes public APK integrity metadata. This is not an in-place installation test.

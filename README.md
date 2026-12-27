@@ -11,8 +11,8 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | 工程 | 状態 |
 |---|---|
 | M0 / 純正表示 | v0.0.1 で実機確認。初期版復元後の CI も成功 |
-| M1 / 表示モード | Alpha 01 のCIは成功。Alpha 02 は署名診断UI・配布手順を追加、再CI・実機未確認 |
-| M1 / 継続署名 | Alpha 01 CIでは未登録と確認。Alpha 02で安全な再実行・証明書確認を改善 |
+| M1 / 表示モード | Alpha 01・02 のCIは成功。Alpha 02の実機表示は未確認 |
+| M1 / 継続署名 | Alpha 02の初回CIでは署名未設定。設定完了報告を受け、新規CIで再確認する |
 | M1 / 自動復帰・永久表示 | 未実装 |
 | M2 / 拡張機能 | 計画 |
 | M3 / AI・独自アニメーション | 計画 |
@@ -22,7 +22,11 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 ## 検証記録
 
-[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。次の Alpha 02 では Release APK のコンパイル・Lint も実行し、署名の有無をジョブ概要と成果物名で区別する。
+[Alpha 01 のCI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52058749741) は単体テスト、Android Lint、デバッグAPK、凍結3ファイルのハッシュ照合に成功。ログで永続署名が未登録と確認され、固定署名APKは生成されていない。[Alpha 02 の初回CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52060200767)（2026-12-27、`fa7625a`）も凍結コア照合、単体テスト、Debug/Release Lint、Debug/Releaseビルドがすべて成功。05:05 UTC（日本時間14:05）のログでは固定署名未設定のため配布用成果物が生成されなかった。その後、管理者から設定操作を実施したとの報告があり、新規pushで再検証する。アプリの機能・バージョン番号は変更しない。
+
+![署名検証の流れ](docs/images/signing-verification.svg)
+
+署名済みAPKの公開条件に証明書SHA-256の形式、単独署名者、APKのアラインメント、パッケージ名の照合を追加した。成功した場合のみAPK、公開証明書レポート、パッケージ・バージョン・コミット情報、APKのSHA-256チェックサムを公開する。秘密鍵とパスワードは成果物に含めない。
 
 ## 01 / 表示モード
 
@@ -67,7 +71,7 @@ bash scripts/setup-signing.sh
 
 鍵はリポジトリ外で作成し、HYPER_SIGNING_KEYSTORE / HYPER_SIGNING_PASSWORD を Actions secrets に、証明書の SHA-256 を HYPER_SIGNING_CERT_SHA256 変数に登録する。鍵とパスワードの安全なバックアップが必須。Codespace の削除前に必ず保管する。スクリプトは最初にリモートの設定を確認し、既存の秘密情報や証明書を上書きしない。登録中断時は同じローカル鍵で再実行できる。既存の証明書と一致しない場合や、不明な既存Secretsがある場合は停止する。登録済み鍵を再生成しないこと。秘密を公開リポジトリ、チャット、ログに貼らない。
 
-署名設定後、develop/m0 への新しい push、または該当する push 実行の Re-run all jobs で CI を実行する。署名設定が揃えば release APK に署名し、apksigner で公開証明書を照合する。成果物 hyper-island-plus-signed-update の HyperIslandPlus.apk を継続更新に使う。未設定時は署名版が生成されない。hyper-island-plus-diagnostic-debug-apk は動作検証専用で、継続更新用ではない。固定署名の照合に成功した場合だけ hyper-island-plus-signed-update をアップロードする。アプリ内「更新情報」でも実際のバージョンと証明書 SHA-256 を表示する。
+署名設定後、develop/m0 への新しい push、または該当する push 実行の Re-run all jobs で CI を実行する。署名設定が揃えば release APK に署名し、apksigner で公開証明書を照合する。成果物 hyper-island-plus-signed-update の HyperIslandPlus.apk を継続更新に使う。未設定時は署名版が生成されない。hyper-island-plus-diagnostic-debug-apk は動作検証専用で、継続更新用ではない。固定署名の照合に成功した場合だけ hyper-island-plus-signed-update をアップロードする。署名済みAPKには signing-certificate.txt、package-info.txt、SHA256SUMS.txt が付属する。アプリ内「更新情報」でも実際のバージョンと証明書 SHA-256 を表示する。
 
 ![更新情報のUI構成図](docs/images/update-diagnostics.svg)
 
@@ -97,4 +101,4 @@ bash scripts/verify-frozen-core.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:lintDebug :app:assembleDebug
 ```
 
-以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01 はCI合格済み、Alpha 02はCI・実機未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。
+以後の開発では競合判定3ファイルを変更せず、README の図・機能・検証結果・APK取得手順を更新する。Alpha 01とAlpha 02の初回CIは合格済み、追加の署名検証CIと実機確認は未確認。M1 の実機表示、固定署名APK生成、上書き更新、権限保持は未確認。main への統合は検証後に判断する。

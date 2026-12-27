@@ -51,7 +51,9 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Verify frozen M0 conflict core
-        run: bash scripts/verify-frozen-core.sh
+        run: |
+          bash -n scripts/setup-signing.sh
+          bash scripts/verify-frozen-core.sh
       - name: Unit tests, Android lint and APK builds
         run: gradle --no-daemon :core:island:test :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
       - name: Upload reports
@@ -107,10 +109,20 @@ jobs:
           "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias hyperisland --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out signed-output/HyperIslandPlus.apk "$RUNNER_TEMP/hyper-aligned.apk"
           "$TOOLS/apksigner" verify --verbose --print-certs signed-output/HyperIslandPlus.apk > signed-output/signing-certificate.txt
           ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signed-output/signing-certificate.txt)"
-          test -n "$ACTUAL"
-          test "$(printf '%s' "$ACTUAL" | tr '[:upper:]' '[:lower:]' | tr -d ':')" = "$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          ACTUAL="$(printf '%s' "$ACTUAL" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          PIN="$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          [[ "$ACTUAL" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+          test "$ACTUAL" = "$PIN"
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest: ' signed-output/signing-certificate.txt)" -eq 1
+          "$TOOLS/zipalign" -c -P 16 4 signed-output/HyperIslandPlus.apk
+          "$TOOLS/aapt" dump badging signed-output/HyperIslandPlus.apk > "$RUNNER_TEMP/hyper-badging.txt"
+          grep '^package: ' "$RUNNER_TEMP/hyper-badging.txt" > signed-output/package-info.txt
+          grep -F "name='jp.keiphoto.hyperisland'" signed-output/package-info.txt
+          printf 'commit=%s\n' "$GITHUB_SHA" >> signed-output/package-info.txt
+          (cd signed-output && sha256sum HyperIslandPlus.apk > SHA256SUMS.txt)
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          printf '%s\n' '### Signed update: VERIFIED' "Public certificate SHA-256: $ACTUAL" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' '### Signed update: VERIFIED' "Public certificate SHA-256: $ACTUAL" "$(cat signed-output/package-info.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload persistent-signature APK
         if: steps.sign.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
