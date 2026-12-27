@@ -15,7 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
@@ -39,6 +40,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clipToBounds
 import dev.liquiddroid.portable.rememberRuneBackdrop
 import dev.liquiddroid.portable.runeSource
+import dev.liquiddroid.portable.runeGlass
+import jp.keiphoto.hyperisland.ui.LiquidScene
+import jp.keiphoto.hyperisland.ui.LiquidSection
+import jp.keiphoto.hyperisland.ui.LiquidChoiceCard
 import jp.keiphoto.hyperisland.ui.LiquidActionDock
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.core.Conflict
@@ -81,6 +86,7 @@ class MainActivity : ComponentActivity() {
                 val idleSettings by store.idleSettings.collectAsState(initial = IdleSettings())
                 val liquidGlass by store.liquidGlass.collectAsState(initial = false)
                 val backdrop = rememberRuneBackdrop()
+                val sceneBackdrop = rememberRuneBackdrop()
                 var dockHeightPx by remember { mutableIntStateOf(0) }
                 val density = LocalDensity.current
                 val dockHeight = if (dockHeightPx > 0) with(density) { dockHeightPx.toDp() } else 120.dp
@@ -95,30 +101,42 @@ class MainActivity : ComponentActivity() {
                 val startProbe = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }
                 val stopProbe = { ProbeRuntime.stop(this@MainActivity) }
                 val useLens = liquidGlass && Build.VERSION.SDK_INT >= 31
-                val background = MaterialTheme.colorScheme.background
+                val panelBackdrop = if (useLens) sceneBackdrop else null
+                val previewActive by animateFloatAsState(if (state.running && !state.waitingForRestore) 1f else 0f, tween(220), label = "requestPreview")
                 Scaffold { insets ->
                   BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
-                    val useDock = maxHeight >= 260.dp
+                    // Independent scene and scroll sources; no lens samples itself.
+                    val useDock = maxHeight >= 300.dp && maxWidth >= 280.dp && density.fontScale <= 1.5f
+                    val compactChoices = maxWidth < 350.dp || density.fontScale >= 1.5f
                     val capture = if (useLens && useDock) Modifier.runeSource(backdrop) else Modifier
-                    Box(Modifier.fillMaxSize().then(capture).background(background)) {
+                    val sceneCapture = if (useLens) Modifier.runeSource(sceneBackdrop) else Modifier
+                    LiquidScene(dark, useLens, Modifier.matchParentSize().then(sceneCapture))
+                    Box(Modifier.fillMaxSize().then(capture)) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 18.dp, bottom = if (useDock) dockHeight + 16.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("HYPER  /  DEVELOPMENT", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text("Hyper Island+", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
                         Text("M1 · 純正待機表示の開発版", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        Surface(color = Color(0xFF10131B), shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().runeGlass(
+                            backdrop = panelBackdrop, shape = RoundedCornerShape(28.dp),
+                            tint = Color(0xFF10131B).copy(alpha = .88f), fallback = Color(0xFF10131B), blur = 18.dp
+                        )) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-                                    val w = size.width * .53f; val h = 30.dp.toPx()
+                                    val w = size.width * (.43f + .10f * previewActive); val h = 30.dp.toPx()
                                     val x = (size.width-w)/2; val y = (size.height-h)/2
                                     drawRoundRect(Color(0xFF000000), Offset(x,y), Size(w,h), CornerRadius(h/2))
                                     drawCircle(Color(0xFF30333F), 4.dp.toPx(), Offset(size.width/2, size.height/2))
                                     drawCircle(Color(0xFF5178FF), 4.dp.toPx(), Offset(x+16.dp.toPx(),size.height/2))
                                 }
-                                Text("Native focus probe", color = Color.White, fontWeight = FontWeight.Medium)
-                                Text("イメージ図：純正UIの実際の描画はOSが担当", color = Color(0xFFB4B8C4), fontSize = 11.sp)
+                                Text(when {
+                                    state.waitingForRestore -> "純正優先・復帰待ち"
+                                    state.running -> "表示要求中"
+                                    else -> "Native focus"
+                                }, color = Color.White, fontWeight = FontWeight.Medium)
+                                Text("アプリ内の状態イメージ。実際の純正描画はOSが担当", color = Color(0xFFB4B8C4), fontSize = 11.sp)
                             }
                         }
-                        Section("00  外観") {
+                        LiquidSection("00  外観", panelBackdrop) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Liquid Glass", fontWeight = FontWeight.Medium)
@@ -131,10 +149,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 })
                             }
-                            Text("操作バーがスクロールする内容を直接サンプリングします。OFFで不透明な表示に戻せます。純正アイランドはOSが描画します。", style = MaterialTheme.typography.bodySmall)
+                            Text("設定パネルはアプリ内の背景を、操作バーはスクロール内容を直接サンプリングします。OFFで不透明に戻ります。純正アイランドはOSが描画します。", style = MaterialTheme.typography.bodySmall)
                             Text("LiquidDroid portable / Apache-2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Section("01  互換性と権限") {
+                        LiquidSection("01  互換性と権限", panelBackdrop) {
                             Detail("端末", "${Build.MANUFACTURER} ${Build.MODEL}")
                             Detail("Android", "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
                             Detail("ROMビルド", Build.DISPLAY)
@@ -156,16 +174,16 @@ class MainActivity : ComponentActivity() {
                             }
                             TextButton(onClick = { openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }) { Text("Focus通知・チャンネルの設定を確認") }
                         }
-                        Section("02  表示モード") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                DisplayMode.entries.forEach { mode ->
-                                    OutlinedCard(onClick = {
+                        LiquidSection("02  表示モード", panelBackdrop) {
+                            DisplayMode.entries.chunked(if (compactChoices) 1 else 2).forEach { group ->
+                              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                group.forEach { mode ->
+                                    LiquidChoiceCard(chosen = selectedMode == mode, onClick = {
                                         savingMode = true
                                         scope.launch {
                                             try { store.saveMode(mode) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
                                         }
-                                    }, enabled = !state.running && !state.refreshPending && !savingMode, modifier = Modifier.weight(1f),
-                                        border = androidx.compose.foundation.BorderStroke(if (selectedMode == mode) 2.dp else 1.dp, if (selectedMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                                    }, enabled = !state.running && !state.refreshPending && !savingMode, modifier = Modifier.weight(1f)) {
                                         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Canvas(Modifier.fillMaxWidth().height(76.dp)) {
                                                 val w = size.width * .64f; val h = 68.dp.toPx()
@@ -182,21 +200,21 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                              }
                             }
                             if (selectedMode == DisplayMode.ALWAYS_ON) {
                                 val editable = !state.running && !state.refreshPending && !savingMode
                                 Text("待機アイコン", fontWeight = FontWeight.Medium)
-                                IdleIcon.entries.chunked(2).forEach { group ->
+                                IdleIcon.entries.chunked(if (compactChoices) 1 else 2).forEach { group ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         group.forEach { icon ->
                                             val selected = idleSettings.icon == icon
-                                            OutlinedCard(onClick = {
+                                            LiquidChoiceCard(chosen = selected, onClick = {
                                                 savingMode = true
                                                 scope.launch {
                                                     try { store.saveIdleIcon(icon) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
                                                 }
-                                            }, enabled = editable, modifier = Modifier.weight(1f),
-                                                border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                                            }, enabled = editable, modifier = Modifier.weight(1f)) {
                                                 Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Surface(color = Color.Black, shape = RoundedCornerShape(18.dp)) {
                                                         Box(Modifier.size(width = 76.dp, height = 36.dp), contentAlignment = Alignment.Center) {
@@ -212,8 +230,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("選択した画像を純正Focus通知に送信します。Standardは従来アイコン固定。実際の見え方はOSによって異なります。", style = MaterialTheme.typography.bodySmall)
                                 Text("表示要求時間", fontWeight = FontWeight.Medium)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    IdleDuration.entries.forEach { duration ->
+                                IdleDuration.entries.chunked(if (compactChoices) 1 else 3).forEach { group ->
+                                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    group.forEach { duration ->
                                         FilterChip(selected = idleSettings.duration == duration, enabled = editable, onClick = {
                                             savingMode = true
                                             scope.launch {
@@ -221,6 +240,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }, label = { Text("${duration.seconds / 60}分") }, modifier = Modifier.weight(1f))
                                     }
+                                  }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(Modifier.weight(1f)) {
@@ -238,7 +258,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text("実際のアイランド描画と表示時間はHyperOSが決定します。永久表示ではありません。", style = MaterialTheme.typography.bodySmall)
                         }
-                        Section("03  純正表示テスト") {
+                        LiquidSection("03  純正表示テスト", panelBackdrop) {
                             Text(state.decision?.label() ?: "端末状態を確認してください", fontWeight = FontWeight.Medium)
                             Text(state.status, style = MaterialTheme.typography.bodyMedium)
                             if (state.running) {
@@ -256,7 +276,7 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
                             Text("ホームで純正表示を確認。音楽などの競合時は初期版の判定で自通知を取り下げます。復帰がOFFの場合はそのまま終了します。ONでも消灯・通知消去・期限切れ後の再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Section("04  実機観測結果") {
+                        LiquidSection("04  実機観測結果", panelBackdrop) {
                             Text(observation, style = MaterialTheme.typography.bodyMedium)
                             Text("通知送信と純正描画は別です。実際に見えた結果だけを記録してください。", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -265,7 +285,7 @@ class MainActivity : ComponentActivity() {
                             }
                             TextButton(onClick = { scope.launch { runCatching { store.clear() }.onFailure { error = "消去できませんでした" } } }) { Text("観測結果を消去") }
                         }
-                        Section("05  アプリの更新情報") {
+                        LiquidSection("05  アプリの更新情報", panelBackdrop) {
                             Detail("バージョン", identity?.versionName ?: "取得不可")
                             Detail("バージョンコード", identity?.versionCode?.toString() ?: "取得不可")
                             Detail("パッケージ", packageName)
@@ -277,7 +297,7 @@ class MainActivity : ComponentActivity() {
                             Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("M1 開発版：待機アイコン・表示時間・任意の復帰制御を検証。永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha06", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha07", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     }
                     if (useDock) {
@@ -303,12 +323,6 @@ class MainActivity : ComponentActivity() {
     private fun openSettings(action: String) {
         val intent = Intent(action).apply { if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) putExtra(Settings.EXTRA_APP_PACKAGE, packageName); if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) data = Uri.parse("package:$packageName") }
         runCatching { startActivity(intent) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }
-    }
-}
-@Composable private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 @Composable private fun Detail(key: String, value: String) {

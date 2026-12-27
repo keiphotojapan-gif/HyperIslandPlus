@@ -54,6 +54,8 @@ jobs:
         run: |
           bash -n scripts/setup-signing.sh
           bash scripts/verify-frozen-core.sh
+      - name: Verify pinned LiquidDroid portable source and license
+        run: bash scripts/verify-liquiddroid.sh
       - name: Unit tests, Android lint and APK builds
         run: gradle --no-daemon :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
       - name: Upload reports

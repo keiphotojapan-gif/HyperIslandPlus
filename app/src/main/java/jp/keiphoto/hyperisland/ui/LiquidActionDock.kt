@@ -32,7 +32,7 @@ fun LiquidActionDock(
         modifier = modifier.runeGlass(
             backdrop = backdrop,
             shape = RoundedCornerShape(28.dp),
-            tint = surface.copy(alpha = .72f),
+            tint = surface.copy(alpha = .78f),
             fallback = surface,
             blur = 18.dp
         ).padding(horizontal = 16.dp, vertical = 12.dp),

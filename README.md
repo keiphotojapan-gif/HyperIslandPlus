@@ -1,4 +1,4 @@
-# Hyper Island+ · M1 Alpha 06 / LiquidDroid
+# Hyper Island+ · M1 Alpha 07 / Liquid Glass
 
 ![Hyper Island+ overview](docs/images/m1-overview.svg)
 
@@ -13,8 +13,9 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 | M0 | 純正表示・権限・競合判定 | 初期版の実機表示成功 |
 | M1 Alpha 01〜03 | 表示モード・固定署名・更新 | CI合格・Alpha 03 実機5項目合格 |
 | M1 Alpha 04 | 10/30/60分の表示要求・任意の復帰制御 | CI・署名成功、実機確認待ち |
-| M1 Alpha 05 | 独自待機アイコンの選択・永続保存 | 実装・GitHub反映済み、実機確認待ち |
-| M1 Alpha 06 | LiquidDroid portable の実際の描画エンジンと操作バー | 実装、CI・実機確認待ち |
+| M1 Alpha 05 | 独自待機アイコンの選択・永続保存 | CI・署名成功、実機確認待ち |
+| M1 Alpha 06 | LiquidDroid portable の実際の描画エンジンと操作バー | CI・署名成功、実機確認待ち |
+| M1 Alpha 07 | 背景・設定パネル・選択モーション刷新 | 実装、CI・実機確認待ち |
 | M2 | 独自拡張・アイコン・設定UI | 計画 |
 | M3 | Hyper Intelligence・音声AI・モーション | 計画 |
 | M4 | 対応する高度な端末統合 | 計画 |
@@ -25,7 +26,11 @@ HyperOS の純正アイランドを利用する独立した Android 拡張アプ
 
 **CI成功済み：[Alpha 04 固定署名APK（Version Code 8）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52067787080/artifacts/17959048312)** — [CI 52067787080](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52067787080)（aa0f3c0、2026-12-27 15:20 JST）。単体テスト・Lint・Debug/Releaseビルド・凍結コア・固定署名と証明書照合・成果物公開すべて成功。Alpha 04の実機での時間と復帰は未確認。
 
-Alpha 05（Version Code 9）は [開発ブランチのActions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功ビルドから `hyper-island-plus-signed-update` を取得する。ZIP内の `HyperIslandPlus.apk` を上書きする。診断用 debug APK は更新に使わない。Alpha 05のCIはこの記録時点では実行中。Alpha 06（Version Code 10）も同じ固定署名で配布する。
+**CI成功済み：[Alpha 05 固定署名APK（Code 9）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52070295107/artifacts/17960516273)**
+
+**CI成功済み：[Alpha 06 固定署名APK（Code 10）](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52071231239/artifacts/17959619592)** — [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52071231239) で本家の単体テスト・両ビルド・固定署名が成功。実機描画は未確認。
+
+Alpha 07（Code 11）は [Actions](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions?query=branch%3Adevelop%2Fm0) の成功したビルドから固定署名成果物を取得する。CIは未確認。
 
 ![固定署名更新の実績](docs/images/signed-update-test.svg)
 
@@ -45,11 +50,17 @@ Alpha 05（Version Code 9）は [開発ブランチのActions](https://github.co
 
 ![LiquidDroid 操作バー構成](docs/images/liquid-dock.svg)
 
-[NiladriHazra/LiquidDroid](https://github.com/NiladriHazra/LiquidDroid) の portable 版の描画ソースをコミット `bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb` に固定して組み込んだ。上流の [RuneBackdrop.kt](https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/library/portable/src/main/kotlin/dev/liquiddroid/portable/RuneBackdrop.kt) と6件の GlassSampleTest を直接収録。既存のCompose 依存関係・SDK・JDK・ABI・アプリIDを維持する。上流は新しいComposeを指定しているため、この旧環境とのビルド互換性はCIで検証する。フル版のRust/Runeエンジン、51種のコントロール、ネイティブAARは未導入。
+[NiladriHazra/LiquidDroid](https://github.com/NiladriHazra/LiquidDroid) の portable 版の描画ソースをコミット `bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb` に固定して組み込んだ。上流の [RuneBackdrop.kt](https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/library/portable/src/main/kotlin/dev/liquiddroid/portable/RuneBackdrop.kt) と6件の GlassSampleTest を直接収録。既存のCompose 依存関係・SDK・JDK・ABI・アプリIDを維持する。Alpha 06のCIで既存のCompose環境とのコンパイル互換性を確認済み。フル版のRust/Runeエンジン、51種のコントロール、ネイティブAARは未導入。
 
 操作バーをスクロールコンテンツの外側の兄弟レイヤーに配置し、`rememberRuneBackdrop`、`runeSource`、`runeGlass` で実際の背景をサンプリングする。API 33+ はGPUぼかしと屈折シェーダ、API 31〜32はぼかしと軽い拡大、API 30以下・ソフトウェア描画・OFF時は不透明フォールバック。初期設定ON、外観設定からOFFにでき、DataStoreに保存する。開始・停止の既存コールバックと有効条件、通知アクセス、純正通知・アイコン・復帰制御は維持。画面下部のバーの実測高さをスクロール余白に反映し、短い画面では従来のインライン操作を使用する。SystemUIの純正島には適用しない。
 
 ライセンスは Apache-2.0。上流ソース・テストの出典、Git blob、ライセンスは [第三者ソフトウェア通知](docs/LIQUIDDROID.md) を参照。APK内にも元のライセンスを収録する。図は設計イメージで、端末の実測画像ではない。
+
+### Alpha 07 / Liquid Glass の適用拡張
+
+![UIとサンプリング構造](docs/images/liquid-design.svg)
+
+独立したアプリ内のグラデーション背景を設定パネル6個とプレビューの本家 runeGlass でサンプリングし、下部操作バーは別のスクロールソースをサンプリングする。選択カードはMaterial3を維持し180msの選択色・枠線の遷移、プレビューは220msの状態遷移を追加。プレビューは通知要求状態であり純正アイランドの表示検出ではない。幅350dp未満またはフォント倍率1.5以上では選択肢を1列にし、高さ300dp未満・幅280dp未満・フォント倍率1.5超ではインライン開始停止を使用する。ガラスのON/OFFと不透明フォールバックを維持。CIで本家ソース、テスト、ライセンスのハッシュも固定照合する。通知・競合・復帰制御、署名、権限は変更しない。描画性能と実機動作は未確認。
 
 ## 03 / 新しい表示モード
 
@@ -114,9 +125,10 @@ Kotlin / Jetpack Compose / JDK 17 / Android SDK 35 / Gradle 8.11.1 / AGP 8.9.2�
 
 ```sh
 bash scripts/verify-frozen-core.sh
+bash scripts/verify-liquiddroid.sh
 $HOME/.local/gradle-8.11.1/bin/gradle :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
 ```
 
-パッケージ名は `jp.keiphoto.hyperisland`、Version Code 10。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
+パッケージ名は `jp.keiphoto.hyperisland`、Version Code 11。固定署名は GitHub Actions Secrets の `HYPER_SIGNING_KEYSTORE` / `HYPER_SIGNING_PASSWORD` と変数 `HYPER_SIGNING_CERT_SHA256` を使用する。既存の署名を保持し、署名一致を確認した成果物だけを配布用とする。初回設定スクリプトは復旧用であり、通常の更新では実行しない。鍵とパスワードを公開しない。
 
-過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04 のCIは合格、実機受入は未確認。Alpha 05・06 の実機受入および Alpha 06 のCIも未確認。main への統合は検証後に判断する。
+過去の認証エラーと復旧は実機検証票およびGit履歴を参照。新しいコードが動作しない場合は Alpha 03 を基準に修正し、安易に競合判定を変更しない。Alpha 04〜06のCIは合格、実機受入は未確認。Alpha 07のCI・実機受入も未確認。main への統合は検証後に判断する。
