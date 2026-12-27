@@ -1,0 +1,11 @@
+# LiquidDroid third-party notice
+
+Source: [NiladriHazra/LiquidDroid](https://github.com/NiladriHazra/LiquidDroid), pinned commit [bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb](https://github.com/NiladriHazra/LiquidDroid/commit/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb). Apache License 2.0. The original license is included at [app/src/main/assets/licenses/LiquidDroid-LICENSE.txt](../app/src/main/assets/licenses/LiquidDroid-LICENSE.txt) and packaged in the APK. The following source files are directly vendored, not a lookalike implementation.
+
+- `app/src/main/java/dev/liquiddroid/portable/RuneBackdrop.kt` — [upstream](https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/library/portable/src/main/kotlin/dev/liquiddroid/portable/RuneBackdrop.kt), upstream Git blob `863c60f58da8eb4cc3f34616015e70ca9a2b529f`.
+- `app/src/test/java/dev/liquiddroid/portable/GlassSampleTest.kt` — [upstream](https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/library/portable/src/test/kotlin/dev/liquiddroid/portable/GlassSampleTest.kt), upstream Git blob `24472cf4837f654125698dc67b7debb251bf130b`.
+- `app/src/main/assets/licenses/LiquidDroid-LICENSE.txt` — [upstream](https://github.com/NiladriHazra/LiquidDroid/blob/bea01534535a51bc8d9e0f2c680c5a12ee4fa8cb/LICENSE), upstream Git blob `d645695673349e3947e8e5ae42332d0ac3164cd7`.
+
+The project-specific integration is LiquidActionDock.kt, MainActivity.kt and the appearance preference in ProbeStore.kt. The upstream files are unmodified in this initial import. Only the portable Kotlin/Compose renderer and its geometry tests are included; no Rust engine, full native bundle, fonts, external gallery images, third-party symbols, or branded assets are copied. The upstream portable code uses Android and Compose APIs. Existing SDK 35, min SDK 30, target SDK 35 and Compose BOM are unchanged pending CI compatibility checks. This is an independent app and not endorsed by LiquidDroid's author.
+
+Alpha 06 [CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52071231239) passed compilation and upstream unit tests. Alpha 07 adds LiquidDesign.kt, independent scene and scroll sources, and scripts/verify-liquiddroid.sh. Upstream files remain unchanged. Device rendering remains unverified.

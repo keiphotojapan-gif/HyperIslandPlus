@@ -1,0 +1,72 @@
+name: Android UI interaction verification
+on:
+  push:
+    branches: ['develop/m0']
+    paths:
+      - 'app/**'
+      - 'core/**'
+      - '.github/workflows/ui-verification.yml'
+      - 'scripts/verify-*.sh'
+      - '**/*.gradle.kts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ui-verification-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  compose-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Check protected source
+        run: |
+          bash scripts/verify-frozen-core.sh
+          bash scripts/verify-liquiddroid.sh
+          bash scripts/verify-ios-assets.sh
+      - name: Resolve emulator acceleration
+        id: acceleration
+        run: |
+          # Hosted runner availability varies. Wait for udev and handle a missing KVM device.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+          sudo udevadm settle --timeout=10 || true
+          if [ -c /dev/kvm ]; then
+            sudo chmod a+rw /dev/kvm
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo 'disable=false' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::KVM unavailable; attempting software CPU emulation. Tests still must pass.'
+            echo 'disable=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run Compose UI tests on stock Android 35
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-linux-hw-accel: ${{ steps.acceleration.outputs.disable }}
+          emulator-boot-timeout: 1200
+          disable-animations: false
+          script: gradle --no-daemon :app:connectedDebugAndroidTest
+      - name: Upload UI test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-verification-reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn

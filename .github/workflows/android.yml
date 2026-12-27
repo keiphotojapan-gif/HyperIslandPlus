@@ -1,0 +1,149 @@
+name: Android M1 verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Resolve Android SDK and install missing packages
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ] || [ ! -w "$SDK" ]; then
+            SDK="$RUNNER_TEMP/android-sdk"
+          fi
+          mkdir -p "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          if [ -f "$SDK/platforms/android-35/android.jar" ] && [ -x "$SDK/build-tools/35.0.0/aapt2" ]; then
+            echo 'Android SDK 35 and Build Tools 35.0.0 already installed'
+            exit 0
+          fi
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$MANAGER" ]; then
+            MANAGER="$(find "$SDK/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ ! -x "$MANAGER" ]; then
+            mkdir -p "$SDK/cmdline-tools" "$RUNNER_TEMP/android-cli"
+            curl --fail --location --retry 3 'https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip' -o "$RUNNER_TEMP/android-cli.zip"
+            unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/android-cli"
+            mv "$RUNNER_TEMP/android-cli/cmdline-tools" "$SDK/cmdline-tools/12.0"
+            MANAGER="$SDK/cmdline-tools/12.0/bin/sdkmanager"
+          fi
+          "$MANAGER" --sdk_root="$SDK" --version
+          set +o pipefail
+          yes | "$MANAGER" --sdk_root="$SDK" --licenses >/dev/null
+          set -o pipefail
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify frozen M0 conflict core
+        run: |
+          bash -n scripts/setup-signing.sh
+          bash scripts/verify-frozen-core.sh
+      - name: Verify pinned LiquidDroid portable source and license
+        run: |
+          bash scripts/verify-liquiddroid.sh
+          bash scripts/verify-ios-assets.sh
+      - name: Unit tests, Android lint and APK builds
+        run: gradle --no-daemon :core:island:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          path: |
+            core/island/build/reports/tests/test/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+            app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+      - name: Prepare diagnostic APK and public certificate
+        shell: bash
+        run: |
+          mkdir -p diagnostic-output
+          cp app/build/outputs/apk/debug/app-debug.apk diagnostic-output/
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs diagnostic-output/app-debug.apk > diagnostic-output/signing-certificate.txt
+      - name: Upload diagnostic debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyper-island-plus-diagnostic-debug-apk
+          path: diagnostic-output/
+          if-no-files-found: error
+
+      - name: Build consistently signed update APK
+        id: sign
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/develop/m0'
+        env:
+          KEYSTORE_B64: ${{ secrets.HYPER_SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.HYPER_SIGNING_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.HYPER_SIGNING_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          if [ -z "$KEYSTORE_B64" ]; then missing+=(HYPER_SIGNING_KEYSTORE); fi
+          if [ -z "$KEYSTORE_PASSWORD" ]; then missing+=(HYPER_SIGNING_PASSWORD); fi
+          if [ -z "$EXPECTED_CERT" ]; then missing+=(HYPER_SIGNING_CERT_SHA256); fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            printf '::error::Signing configuration missing: %s\n' "${missing[*]}"
+            {
+              echo '### Signed update: BLOCKED'
+              echo 'Application build passed, but the signed update cannot be published.'
+              printf -- '- Missing configuration: %s\n' "${missing[*]}"
+              echo 'Check repository Settings > Secrets and variables > Actions.'
+              echo 'The diagnostic APK is not a persistent-signature update.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          PIN="$(printf '%s' "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]:')"
+          if ! [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]; then
+            echo '::error::Invalid public certificate pin format'
+            exit 1
+          fi
+          umask 077
+          KEY="$RUNNER_TEMP/hyper-signing.p12"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEY"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p signed-output
+          "$TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/hyper-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias hyperisland --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out signed-output/HyperIslandPlus.apk "$RUNNER_TEMP/hyper-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs signed-output/HyperIslandPlus.apk > signed-output/signing-certificate.txt
+          ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signed-output/signing-certificate.txt)"
+          ACTUAL="$(printf '%s' "$ACTUAL" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          [[ "$ACTUAL" =~ ^[0-9a-f]{64}$ ]]
+          if [ "$ACTUAL" != "$PIN" ]; then
+            echo '::error::APK certificate does not match the pinned signing identity'
+            exit 1
+          fi
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest: ' signed-output/signing-certificate.txt)" -eq 1
+          "$TOOLS/zipalign" -c -P 16 4 signed-output/HyperIslandPlus.apk
+          "$TOOLS/aapt" dump badging signed-output/HyperIslandPlus.apk > "$RUNNER_TEMP/hyper-badging.txt"
+          grep '^package: ' "$RUNNER_TEMP/hyper-badging.txt" > signed-output/package-info.txt
+          grep -F "name='jp.keiphoto.hyperisland'" signed-output/package-info.txt
+          printf 'commit=%s\n' "$GITHUB_SHA" >> signed-output/package-info.txt
+          (cd signed-output && sha256sum HyperIslandPlus.apk > SHA256SUMS.txt)
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          printf '%s\n' '### Signed update: VERIFIED' "Public certificate SHA-256: $ACTUAL" "$(cat signed-output/package-info.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload persistent-signature APK
+        if: steps.sign.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyper-island-plus-signed-update
+          path: signed-output/
+          if-no-files-found: error

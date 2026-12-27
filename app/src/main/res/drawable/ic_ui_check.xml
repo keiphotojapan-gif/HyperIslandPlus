@@ -1,0 +1,4 @@
+<!-- Lucide Icons, ISC / Feather MIT, converted from upstream SVG 5abe1527434e7b251bde0661f99af96178976d8c. See assets/licenses/Lucide-LICENSE.txt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20 6 9 17l-5-5" />
+</vector>
