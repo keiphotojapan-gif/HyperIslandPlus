@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
                 var page by rememberSaveable { mutableStateOf("home") }
                 var parent by rememberSaveable { mutableStateOf("settings") }
                 var assistantDraft by remember { mutableStateOf("") }
+                var intelligencePhase by remember { mutableStateOf(IntelligencePhase.IDLE) }
+                var microphoneLevel by remember { mutableFloatStateOf(0f) }
                 val pageState = rememberSaveableStateHolder()
                 fun openDetail(destination: String) {
                     parent = if (page == "home" || page == "intelligence") page else "settings"
@@ -133,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 val navigateBack = { page = if (page in roots) "home" else parent }
                 BackHandler(page != "home") { navigateBack() }
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
-                    BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(insets).imePadding().clipToBounds()) {
                         val floating = maxHeight >= 320.dp && maxWidth >= 280.dp && density.fontScale <= 1.5f
                         val tabsVisible = page in roots
                         val showFloating = floating && tabsVisible
@@ -154,10 +156,10 @@ class MainActivity : ComponentActivity() {
                                 }, label = "iosNavigation") { destination ->
                               pageState.SaveableStateProvider(destination) {
                                 val rootPage = destination in roots
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                Column(Modifier.fillMaxSize().then(if (destination == "chat") Modifier else Modifier.verticalScroll(rememberScrollState()))
                                     .padding(horizontal = 16.dp)
                                     .padding(top = if (rootPage) 14.dp else headerHeight + 12.dp,
-                                        bottom = if (rootPage && floating) tabHeight + 20.dp else 28.dp),
+                                        bottom = if (destination == "chat") 8.dp else if (rootPage && floating) tabHeight + 20.dp else 28.dp),
                                     verticalArrangement = Arrangement.spacedBy(24.dp)) {
                                     if (rootPage && !floating) {
                                         IosTabs(destination, { page = it }, null, Modifier.fillMaxWidth())
@@ -171,7 +173,10 @@ class MainActivity : ComponentActivity() {
                                         "chat" -> FreeChatPage(onReview = { candidate ->
                                             assistantDraft = candidate
                                             page = "intelligence"
-                                        })
+                                        }, onPhase = { phase, level ->
+                                            intelligencePhase = phase
+                                            microphoneLevel = level
+                                        }, active = page == "chat")
                                         "settings" -> SettingsPage(selectedMode, idleSettings, glass, { openDetail(it) })
                                         "mode", "duration", "icons", "recovery", "appearance" -> PreferencePage(
                                             destination, selectedMode, idleSettings, glass, editable, !saving,
@@ -212,7 +217,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (!tabsVisible) IosNavigationBar(
                             title = when (page) {
-                                "chat" -> "AIチャット"
+                                "chat" -> "Intelligence"
                                 "mode" -> "表示モード"
                                 "duration" -> "表示時間"
                                 "icons" -> "アイコン"
@@ -227,6 +232,7 @@ class MainActivity : ComponentActivity() {
                         if (showFloating) IosTabs(page, { page = it }, if (lens) backdrop else null,
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { tabHeightPx = it.height }
                                 .padding(horizontal = 28.dp, vertical = 9.dp))
+                        if (page == "chat") IntelligenceEdge(intelligencePhase, microphoneLevel, Modifier.matchParentSize())
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = if (showFloating) tabHeight else 0.dp))
                     }

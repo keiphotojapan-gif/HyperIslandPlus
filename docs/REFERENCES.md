@@ -37,3 +37,7 @@ HyperBridge は Apache-2.0。本版は公開仕様と上記資料に基づく独
 - https://openrouter.ai/docs/api_reference/limits — free rate limits.
 - https://openrouter.ai/docs/guides/routing/provider-selection — provider price caps and data policy routing.
 - https://openrouter.ai/keys — user-managed credentials.
+
+## M3 Alpha 03
+- https://developer.android.com/reference/android/speech/SpeechRecognizer — recognition lifecycle, RMS callbacks, on-device availability.
+- https://developer.android.com/reference/android/speech/tts/TextToSpeech — local voice selection and utterance callbacks.

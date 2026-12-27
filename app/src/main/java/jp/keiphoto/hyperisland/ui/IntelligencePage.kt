@@ -103,17 +103,8 @@ fun IntelligencePage(
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val energy by animateFloatAsState(if (pending != null) 1f else if (draft.isNotBlank()) .65f else .35f,
-                spring(.85f, 280f), label = "intelligenceOrb")
-            Canvas(Modifier.size(116.dp)) {
-                val e = energy.coerceIn(0f, 1f)
-                val r = size.minDimension * .47f
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF167EFF).copy(alpha = .26f + .32f * e), Color.Transparent),
-                    center = center, radius = r), radius = r)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFFB0F4FF), Color(0xFF2979FF), Color(0xFF7851DC), Color(0xFF17203D)),
-                    center = Offset(center.x - r * .22f, center.y - r * .31f), radius = r),
-                    radius = r * (.68f + .12f * e))
-            }
+            IntelligenceOrb(if (voiceOpen) IntelligencePhase.LISTENING else IntelligencePhase.IDLE,
+                0f, Modifier.size(116.dp))
             Text("Hyper Intelligence", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text("端末内コマンドアシスタント", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Text(response, Modifier.fillMaxWidth().testTag("assistant_response"), color = c.onSurface,
