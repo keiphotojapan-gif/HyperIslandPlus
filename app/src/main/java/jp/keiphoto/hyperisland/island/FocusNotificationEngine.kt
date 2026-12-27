@@ -15,6 +15,7 @@ import android.os.Bundle
 import jp.keiphoto.hyperisland.MainActivity
 import jp.keiphoto.hyperisland.R
 import jp.keiphoto.hyperisland.core.DisplayMode
+import jp.keiphoto.hyperisland.core.DisplayOptions
 import org.json.JSONObject
 
 class FocusNotificationEngine(private val context: Context) {
@@ -26,26 +27,29 @@ class FocusNotificationEngine(private val context: Context) {
         })
     }
     private fun obj(vararg pairs: Pair<String, Any>): JSONObject = JSONObject().apply { pairs.forEach { (key, value) -> put(key, value) } }
-    fun payload(mode: DisplayMode = DisplayMode.STANDARD): String {
+    fun payload(options: DisplayOptions, seconds: Int = options.durationSeconds): String {
+        require(seconds in 1..options.durationSeconds)
+        val mode = options.mode
         val picture = obj("type" to 1, "pic" to PIC)
         val left = obj("type" to 1, "picInfo" to picture, "textInfo" to obj("title" to if (mode == DisplayMode.STANDARD) "TEST" else "待機", "useHighLight" to false))
-        val island = obj("islandProperty" to 1, "islandTimeout" to mode.seconds, "bigIslandArea" to obj("imageTextInfoLeft" to left, "picInfo" to picture), "smallIslandArea" to obj("picInfo" to picture))
+        val island = obj("islandProperty" to 1, "islandTimeout" to seconds, "bigIslandArea" to obj("imageTextInfoLeft" to left, "picInfo" to picture), "smallIslandArea" to obj("picInfo" to picture))
         // Xiaomi documented protocol 1 template usable on OS3; protocol capability is checked separately.
-        return obj("param_v2" to obj("protocol" to 1, "business" to "hyper_island_plus_probe", "islandFirstFloat" to false, "enableFloat" to false, "updatable" to false, "timeout" to (mode.seconds / 60), "filterWhenNoPermission" to true, "param_island" to island, "baseInfo" to obj("title" to "Hyper Island+", "content" to if (mode == DisplayMode.STANDARD) "純正表示テスト" else "待機表示試験", "type" to 2))).toString().also { require(it.toByteArray(Charsets.UTF_8).size <= 3072) }
+        return obj("param_v2" to obj("protocol" to 1, "business" to "hyper_island_plus_probe", "islandFirstFloat" to false, "enableFloat" to false, "updatable" to options.autoResume, "timeout" to ((seconds + 59) / 60), "filterWhenNoPermission" to true, "param_island" to island, "baseInfo" to obj("title" to "Hyper Island+", "content" to if (mode == DisplayMode.STANDARD) "純正表示テスト" else "待機表示試験", "type" to 2)).apply { if (options.autoResume) put("reopen", "reopen") }).toString().also { require(it.toByteArray(Charsets.UTF_8).size <= 3072) }
     }
-    fun post(mode: DisplayMode = DisplayMode.STANDARD) {
+    fun post(options: DisplayOptions, seconds: Int = options.durationSeconds) {
+        require(seconds in 1..options.durationSeconds)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             throw SecurityException("Notification permission not granted")
         }
         check(manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
         val extras = Bundle().apply {
-            putString("miui.focus.param", payload(mode))
+            putString("miui.focus.param", payload(options, seconds))
             putBundle("miui.focus.pics", Bundle().apply { putParcelable(PIC, Icon.createWithResource(context, R.drawable.ic_island)) })
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_island)
             .setContentTitle("Hyper Island+ · テスト").setContentText("純正表示を目視で確認してください")
-            .setContentIntent(open).setTimeoutAfter(mode.seconds * 1000L).setVisibility(Notification.VISIBILITY_SECRET)
+            .setContentIntent(open).setTimeoutAfter(seconds * 1000L).setVisibility(Notification.VISIBILITY_SECRET)
             .setOnlyAlertOnce(true).setShowWhen(false).setLocalOnly(true).addExtras(extras).build()
         manager.notify(ID, notification)
     }

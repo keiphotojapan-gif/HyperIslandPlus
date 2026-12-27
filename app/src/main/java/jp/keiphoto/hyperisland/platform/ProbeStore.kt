@@ -10,11 +10,21 @@ import androidx.datastore.preferences.core.emptyPreferences
 import java.io.IOException
 import java.time.Instant
 import jp.keiphoto.hyperisland.core.DisplayMode
+import jp.keiphoto.hyperisland.core.IdleDuration
+import jp.keiphoto.hyperisland.core.IdleSettings
+import androidx.datastore.preferences.core.booleanPreferencesKey
 
 private val Context.probePreferences by preferencesDataStore("probe_results")
 class ProbeStore(private val context: Context) {
     private val result = stringPreferencesKey("last_observation")
     private val modeKey = stringPreferencesKey("display_mode")
+    private val durationKey = stringPreferencesKey("idle_duration")
+    private val restoreKey = booleanPreferencesKey("idle_auto_restore")
+    val idleSettings = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { prefs ->
+        IdleSettings(prefs[durationKey]?.let { runCatching { IdleDuration.valueOf(it) }.getOrNull() } ?: IdleDuration.TEN, prefs[restoreKey] ?: false)
+    }
+    suspend fun saveIdleDuration(duration: IdleDuration) { context.probePreferences.edit { it[durationKey] = duration.name } }
+    suspend fun saveAutoResume(enabled: Boolean) { context.probePreferences.edit { it[restoreKey] = enabled } }
     val displayMode = context.probePreferences.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { prefs ->
         prefs[modeKey]?.let { runCatching { DisplayMode.valueOf(it) }.getOrNull() } ?: DisplayMode.STANDARD
     }

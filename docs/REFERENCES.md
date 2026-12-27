@@ -13,3 +13,9 @@
 - Android MediaSessionManager: https://developer.android.com/reference/android/media/session/MediaSessionManager
 
 HyperBridge は Apache-2.0。本版は公開仕様と上記資料に基づく独自実装で、HyperBridge のコード・UI・アイコンは再利用していない。将来コードを採用する場合、対象コミット SHA とファイルを固定・記録し、Apache-2.0 のライセンス/著作権表示/必要な NOTICE/変更表示を維持する。Gradle 依存については各プロジェクトのライセンスに従う。
+
+## Alpha 04 timing / recovery references
+
+- Xiaomi guide https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131 : islandTimeout in seconds (default 3600); native cancellation. Read 2026-12-27.
+- Xiaomi FAQ https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2146 : notification timeout in minutes, islandTimeout in seconds. Neither guarantees permanent display.
+- Alibaba Cloud EMAS integration guide https://help.aliyun.com/en/document_detail/3037956.html : updatable and reopen for requesting display again after cancelling the same notification ID. The optional recovery mode uses these documented parameters; local notification behavior requires device testing.

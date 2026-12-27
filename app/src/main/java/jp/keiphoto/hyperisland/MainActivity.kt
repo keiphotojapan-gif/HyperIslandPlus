@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.keiphoto.hyperisland.core.Conflict
 import jp.keiphoto.hyperisland.core.DisplayMode
+import jp.keiphoto.hyperisland.core.DisplayOptions
+import jp.keiphoto.hyperisland.core.IdleDuration
+import jp.keiphoto.hyperisland.core.IdleSettings
 import jp.keiphoto.hyperisland.core.Decision
 import jp.keiphoto.hyperisland.core.FocusAccess
 import jp.keiphoto.hyperisland.island.ProbeRuntime
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 val state by ProbeRuntime.state.collectAsState()
                 val observation by store.observation.collectAsState(initial = "読み込み中")
                 val selectedMode by store.displayMode.collectAsState(initial = DisplayMode.STANDARD)
+                val idleSettings by store.idleSettings.collectAsState(initial = IdleSettings())
                 var savingMode by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 var error by remember { mutableStateOf<String?>(null) }
@@ -131,24 +135,53 @@ class MainActivity : ComponentActivity() {
                                                 drawCircle(Color.Black, 3.dp.toPx(), Offset(size.width/2,y+11.dp.toPx()))
                                             }
                                             Text(if (mode == DisplayMode.STANDARD) "Standard" else "Always-On", fontWeight = FontWeight.SemiBold, color = if (selectedMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                                            Text(if (mode == DisplayMode.STANDARD) "60秒" else "10分試験", style = MaterialTheme.typography.bodySmall)
+                                            Text(if (mode == DisplayMode.STANDARD) "60秒" else "10〜60分", style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
                             }
-                            Text("Always-Onは期限付きの試験です。初期版と同じ競合判定・停止処理を使用し、終了後は自動再投稿しません。", style = MaterialTheme.typography.bodySmall)
+                            if (selectedMode == DisplayMode.ALWAYS_ON) {
+                                val editable = !state.running && !state.refreshPending && !savingMode
+                                Text("表示要求時間", fontWeight = FontWeight.Medium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    IdleDuration.entries.forEach { duration ->
+                                        FilterChip(selected = idleSettings.duration == duration, enabled = editable, onClick = {
+                                            savingMode = true
+                                            scope.launch {
+                                                try { store.saveIdleDuration(duration) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
+                                            }
+                                        }, label = { Text("${duration.seconds / 60}分") }, modifier = Modifier.weight(1f))
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("純正機能の終了後に復帰", fontWeight = FontWeight.Medium)
+                                        Text("初期OFF・最大3回・同じ試験期限内", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Switch(checked = idleSettings.autoResume, enabled = editable, onCheckedChange = { enabled ->
+                                        savingMode = true
+                                        scope.launch {
+                                            try { store.saveAutoResume(enabled) } catch (_: Exception) { error = "設定を保存できませんでした" } finally { savingMode = false }
+                                        }
+                                    })
+                                }
+                                Text("既存の競合判定が予約中からREADYに戻り、権限を再確認できた場合だけ復帰します。通知消去、消灯、権限喪失、期限切れでは終了します。", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("実際のアイランド描画と表示時間はHyperOSが決定します。永久表示ではありません。", style = MaterialTheme.typography.bodySmall)
                         }
                         Section("03  純正表示テスト") {
                             Text(state.decision?.label() ?: "端末状態を確認してください", fontWeight = FontWeight.Medium)
                             Text(state.status, style = MaterialTheme.typography.bodyMedium)
                             if (state.running) {
-                                Text("${state.secondsRemaining} 秒", fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                                LinearProgressIndicator(progress = { (state.secondsRemaining.toFloat() / state.mode.seconds).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                                if (state.waitingForRestore) Text("純正優先・復帰待ち", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                                Text("${state.secondsRemaining / 60}:${(state.secondsRemaining % 60).toString().padStart(2, '0')}", fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                                if (state.mode == DisplayMode.ALWAYS_ON) Text("復帰 ${state.restoreCount} / 3 回", style = MaterialTheme.typography.bodySmall)
+                                LinearProgressIndicator(progress = { (state.secondsRemaining.toFloat() / state.sessionDurationSeconds).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                             }
-                            Button(onClick = { ProbeRuntime.start(this@MainActivity, selectedMode) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（10分試験）") }
+                            Button(onClick = { ProbeRuntime.start(this@MainActivity, DisplayOptions.from(selectedMode, idleSettings)) }, enabled = state.decision == Decision.READY && !state.running && !state.refreshPending && !savingMode, modifier = Modifier.fillMaxWidth()) { Text(if (selectedMode == DisplayMode.STANDARD) "60秒の純正表示テストを開始" else "待機表示を開始（${idleSettings.duration.seconds / 60}分）") }
                             OutlinedButton(onClick = { ProbeRuntime.stop(this@MainActivity) }, enabled = state.running || state.refreshPending, modifier = Modifier.fillMaxWidth()) { Text("停止") }
                             TextButton(onClick = { refreshListenerGrant(); ProbeRuntime.refresh(this@MainActivity) }, enabled = !state.refreshPending) { Text("診断情報を更新") }
-                            Text("送信後にホームへ戻り、パンチホール付近を確認。音楽再生などを開始した場合は、検知できた競合に限り自アプリの通知を停止します。自動再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("ホームで純正表示を確認。音楽などの競合時は初期版の判定で自通知を取り下げます。復帰がOFFの場合はそのまま終了します。ONでも消灯・通知消去・期限切れ後の再投稿は行いません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Section("04  実機観測結果") {
                             Text(observation, style = MaterialTheme.typography.bodyMedium)
@@ -170,8 +203,8 @@ class MainActivity : ComponentActivity() {
                             }
                             Text("前後のAPKでパッケージ名と署名証明書が一致し、バージョンコードが増加していれば通常の上書き更新が可能です。表示しているのは公開証明書の指紋であり、秘密鍵ではありません。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("M1 開発版：表示時間の延長のみを検証。自動復帰・永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha03", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("M1 開発版：表示時間・任意の復帰制御を検証。永久表示・AI・特権化は未実装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("非公式・独立した開発プロジェクト / 0.1.0-m1-alpha04", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

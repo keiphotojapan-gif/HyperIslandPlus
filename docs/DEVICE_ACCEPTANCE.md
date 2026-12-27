@@ -79,3 +79,22 @@ Alpha 03 increments the versionCode to 7 and updates the version label only; no 
 | In-place update 6 to 7 | Pending device test |
 | Retained mode, notification access and restricted settings | Pending device test |
 | Standard and Always-On actual native duration | Pending device test |
+
+## Alpha 03 device acceptance and Alpha 04 plan — 2026-12-27
+
+- [Alpha 03 CI](https://github.com/keiphotojapan-gif/HyperIslandPlus/actions/runs/52065343186), 30eee65, completed successfully at 14:56 JST. Frozen core, unit tests, debug/release lint and builds, configured certificate pin and signed artifact publication passed. Version code 7, artifact 17958182680.
+- User explicitly confirmed all five device checks: in-place update without uninstalling, no restricted-setting reauthorization, notification access retained, Standard native display, Always-On native display. These are user-observed results, not automated device instrumentation. Exact displayed duration was not reported. Separate certificate report files were not directly compared.
+- Alpha 04 (code 8) adds finite idle duration choices and optional restore after the original NATIVE_RESERVED decision. The three frozen files and the ProbeRuntime decision evaluator remain unchanged. Recovery is opt-in, max three, same deadline. User stop, lock/screen off, power transitions, permission loss, unknown state, notification removal and expiry terminate. No auto start after process death or reboot.
+
+| ID | Alpha 04 device acceptance (pending) |
+|---|---|
+| M1-12 | Code 7 to 8 in-place update with settings and access retained |
+| M1-13 | Standard and default Always-On regression |
+| M1-14 | 10/30/60-minute requests and actual displayed durations recorded separately |
+| M1-15 | Restore ON: yield to detected native reservation, then restore only after READY and fresh permission |
+| M1-16 | Restore OFF: end on conflict as before |
+| M1-17 | At most three restores; original deadline not extended |
+| M1-18 | Manual stop, dismissal, power event, lock, denied/unknown permission prevent restoration |
+| M1-19 | Setting persistence and no auto start on app/process restart |
+
+CI and physical-device verification for Alpha 04 are pending.
